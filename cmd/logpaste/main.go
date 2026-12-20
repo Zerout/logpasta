@@ -19,13 +19,13 @@ import (
 
 // shutdownTimeout is how long in-flight requests may take to finish after a
 // stop signal. Docker kills containers 10 seconds after asking them to stop,
-// and Litestream still needs time for its final sync after LogPaste exits.
+// and Litestream still needs time for its final sync after LogPasta exits.
 const shutdownTimeout = 5 * time.Second
 
 func main() {
-	log.Print("Starting logpaste server")
+	log.Print("Starting LogPasta server")
 
-	title := flag.String("title", "LogPaste", "title for the site")
+	title := flag.String("title", "LogPasta", "title for the site")
 	subtitle := flag.String("subtitle",
 		"A minimalist, open-source debug log upload service",
 		"subtitle for the site")

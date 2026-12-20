@@ -71,9 +71,9 @@ if [[ "${IS_LITESTREAM_ENABLED}" == 'true' ]]; then
     /app/litestream restore -if-replica-exists "${DB_PATH}"
   fi
 
-  # Let Litestream start LogPaste as a child process. exec replaces this shell
+  # Let Litestream start LogPasta as a child process. exec replaces this shell
   # so that Litestream receives the container's stop signal: it forwards the
-  # signal to LogPaste, waits for it to exit, and then performs a final sync to
+  # signal to LogPasta, waits for it to exit, and then performs a final sync to
   # the replica. Without exec, bash stays PID 1 and ignores SIGTERM, so Docker
   # kills everything after its timeout and recent writes can miss the replica.
   exec /app/litestream replicate \

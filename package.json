@@ -1,7 +1,7 @@
 {
-  "name": "logpaste-dev",
+  "name": "logpasta-dev",
   "version": "1.0.0",
-  "description": "LogPaste dev scripts",
+  "description": "LogPasta dev scripts",
   "scripts": {
     "check-format": "prettier --check .",
     "format": "prettier --write .",

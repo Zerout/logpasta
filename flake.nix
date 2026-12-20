@@ -1,5 +1,5 @@
 {
-  description = "Dev environment for LogPaste";
+  description = "Dev environment for LogPasta";
 
   inputs = {
     flake-utils.url = "github:numtide/flake-utils";

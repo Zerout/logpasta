@@ -1,12 +1,12 @@
-# logpaste
+# LogPasta
 
-[![CircleCI](https://circleci.com/gh/mtlynch/logpaste.svg?style=svg)](https://circleci.com/gh/mtlynch/logpaste)
-[![Docker Pulls](https://img.shields.io/docker/pulls/mtlynch/logpaste.svg?maxAge=604800)](https://hub.docker.com/r/mtlynch/logpaste/)
 [![License](http://img.shields.io/:license-mit-blue.svg?style=flat-square)](LICENSE)
 
 A minimalist web service for uploading and sharing log files.
 
-[![LogPaste animated demo](https://raw.githubusercontent.com/mtlynch/logpaste/master/.readme-assets/demo.gif)](https://raw.githubusercontent.com/mtlynch/logpaste/master/.readme-assets/demo.gif)
+LogPasta is a maintained fork of [LogPaste](https://github.com/mtlynch/logpaste) by Michael Lynch.
+
+[![LogPasta animated demo](.readme-assets/demo.gif)](.readme-assets/demo.gif)
 
 ## Features
 
@@ -18,7 +18,7 @@ A minimalist web service for uploading and sharing log files.
   - Syncs persistent data to any S3-compatible cloud storage provider
 - Customizable UI without changing source code
 
-## Run LogPaste
+## Run LogPasta
 
 ### From source
 
@@ -28,20 +28,26 @@ PORT=3001 go run cmd/logpaste/main.go
 
 ### From Docker
 
-To run LogPaste within a Docker container, mount a volume from your local system to store the LogPaste sqlite database.
+LogPasta doesn't publish a prebuilt Docker image yet, so build one from this repository first:
+
+```bash
+docker build --pull --tag logpasta .
+```
+
+To run LogPasta within a Docker container, mount a volume from your local system to store the LogPasta sqlite database.
 
 ```bash
 docker run \
   -e "PORT=3001" \
   -p 3001:3001/tcp \
   --volume "${PWD}/data:/app/data" \
-  --name logpaste \
-  mtlynch/logpaste
+  --name logpasta \
+  logpasta
 ```
 
 ### From Docker + cloud data replication
 
-If you specify settings for an S3 bucket, LogPaste will use [Litestream](https://litestream.io/) to automatically replicate your data to S3.
+If you specify settings for an S3 bucket, LogPasta will use [Litestream](https://litestream.io/) to automatically replicate your data to S3.
 
 You can kill the container and start it later, and it will restore your data from the S3 bucket and continue as if there was no interruption.
 
@@ -58,25 +64,25 @@ docker run \
   -e "LITESTREAM_REGION=${LITESTREAM_REGION}" \
   -e "DB_REPLICA_URL=${DB_REPLICA_URL}" \
   -p 3001:3001/tcp \
-  --name logpaste \
-  mtlynch/logpaste
+  --name logpasta \
+  logpasta
 ```
 
 Some notes:
 
 - Only run one Docker container for each S3 location
-  - LogPaste can't sync writes across multiple instances.
+  - LogPasta can't sync writes across multiple instances.
 
 ### With custom site settings
 
-LogPaste offers some options to customize the text for your site. Here's an example that uses a custom title, subtitle, and footer:
+LogPasta offers some options to customize the text for your site. Here's an example that uses a custom title, subtitle, and footer:
 
 ```bash
 docker run \
   -e "PORT=3001" \
   -p 3001:3001/tcp \
-  --name logpaste \
-  mtlynch/logpaste \
+  --name logpasta \
+  logpasta \
   -title 'My Cool Log Pasting Service' \
   -subtitle 'Upload all your logs for FooBar here' \
   -footer '<h2>Notice</h2><p>Only cool users can share logs here.</p>' \
@@ -90,7 +96,7 @@ docker run \
 
 | Flag              | Meaning                                            | Default Value                                          |
 | ----------------- | -------------------------------------------------- | ------------------------------------------------------ |
-| `-title`          | Title to display on homepage                       | `"LogPaste"`                                           |
+| `-title`          | Title to display on homepage                       | `"LogPasta"`                                           |
 | `-subtitle`       | Subtitle to display on homepage                    | `"A minimalist, open-source debug log upload service"` |
 | `-footer`         | Footer to display on homepage (may include HTML)   |                                                        |
 | `-showdocs`       | Whether to display usage documentation on homepage | `true`                                                 |
@@ -104,9 +110,9 @@ You can adjust behavior of the Docker container by passing these parameters with
 | Environment Variable           | Meaning                                                                                                                                                                                                                                                                                           |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `PORT`                         | TCP port on which to listen for HTTP connections (defaults to 3001)                                                                                                                                                                                                                               |
-| `LP_BEHIND_PROXY`              | Set to `y` when clients can reach LogPaste only through your reverse proxy. LogPaste then uses the client IP your proxy reports (for logs and rate limiting) and generates `https://` paste URLs. Uses the last `X-Forwarded-For` entry (the one your proxy added), or `X-Real-IP`.               |
+| `LP_BEHIND_PROXY`              | Set to `y` when clients can reach LogPasta only through your reverse proxy. LogPasta then uses the client IP your proxy reports (for logs and rate limiting) and generates `https://` paste URLs. Uses the last `X-Forwarded-For` entry (the one your proxy added), or `X-Real-IP`.               |
 | `LP_CLIENT_IP_HEADER`          | Optional, with `LP_BEHIND_PROXY`. Name of the one header your proxy sets to the client IP, such as `X-Real-IP` (nginx with `proxy_set_header X-Real-IP $remote_addr;`), `CF-Connecting-IP` or `Fly-Client-IP`. Your proxy must overwrite this header, never pass through a value the client sent. |
-| `DB_REPLICA_URL`               | S3 URL where you want to replicate the LogPaste datastore (e.g., `s3://mybucket.mydomain.com/db`)                                                                                                                                                                                                 |
+| `DB_REPLICA_URL`               | S3 URL where you want to replicate the LogPasta datastore (e.g., `s3://mybucket.mydomain.com/db`)                                                                                                                                                                                                 |
 | `LITESTREAM_REGION`            | AWS region where your S3 bucket is located                                                                                                                                                                                                                                                        |
 | `LITESTREAM_ACCESS_KEY_ID`     | AWS access key ID for an IAM role with access to the bucket where you want to replicate data.                                                                                                                                                                                                     |
 | `LITESTREAM_SECRET_ACCESS_KEY` | AWS secret access key for an IAM role with access to the bucket where you want to replicate data.                                                                                                                                                                                                 |
@@ -121,7 +127,7 @@ If you rebuild the Docker image from source, you can adjust the build behavior w
 
 ## Deployment
 
-LogPaste is easy to deploy to cloud services. Here are some places it works well:
+LogPasta is easy to deploy to cloud services. Here are some places it works well:
 
 - [fly.io](docs/deployment/fly.io.md) (recommended)
 - [Heroku](docs/deployment/heroku.md)
@@ -130,4 +136,4 @@ LogPaste is easy to deploy to cloud services. Here are some places it works well
 
 ## Further reading
 
-- ["How Litestream Eliminated My Database Server for $0.03/month"](https://mtlynch.io/litestream/): Explains the motivation behind LogPaste
+- ["How Litestream Eliminated My Database Server for $0.03/month"](https://mtlynch.io/litestream/): Explains the motivation behind the original LogPaste
