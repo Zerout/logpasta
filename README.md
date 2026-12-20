@@ -28,11 +28,7 @@ PORT=3001 go run ./cmd/logpasta
 
 ### From Docker
 
-LogPasta doesn't publish a prebuilt Docker image yet, so build one from this repository first:
-
-```bash
-docker build --pull --tag logpasta .
-```
+Prebuilt images for amd64, arm64 and armv7 are published for every release on [Docker Hub](https://hub.docker.com/r/zeroutin/logpasta) as `zeroutin/logpasta` and on the GitHub Container Registry as `ghcr.io/zerout/logpasta`. The examples below use Docker Hub; you can swap in the other name.
 
 To run LogPasta within a Docker container, mount a volume from your local system to store the LogPasta sqlite database.
 
@@ -42,7 +38,7 @@ docker run \
   -p 3001:3001/tcp \
   --volume "${PWD}/data:/app/data" \
   --name logpasta \
-  logpasta
+  zeroutin/logpasta
 ```
 
 ### From Docker + cloud data replication
@@ -65,7 +61,7 @@ docker run \
   -e "DB_REPLICA_URL=${DB_REPLICA_URL}" \
   -p 3001:3001/tcp \
   --name logpasta \
-  logpasta
+  zeroutin/logpasta
 ```
 
 Some notes:
@@ -82,7 +78,7 @@ docker run \
   -e "PORT=3001" \
   -p 3001:3001/tcp \
   --name logpasta \
-  logpasta \
+  zeroutin/logpasta \
   -title 'My Cool Log Pasting Service' \
   -subtitle 'Upload all your logs for FooBar here' \
   -footer '<h2>Notice</h2><p>Only cool users can share logs here.</p>' \
@@ -100,7 +96,7 @@ Anyone who knows a paste's URL can read it, and logs often contain secrets, so t
 - **Keep your data.** Mount a volume on `/app/data` or set up Litestream (`DB_REPLICA_URL`). Otherwise, removing or recreating the container, for example to upgrade it, deletes every paste.
 - **Limit uploads.** Uploads are unlimited by default and kept forever. Use `-perminutelimit`, or rate-limit in your proxy as in the example below.
 - **Stop it gracefully.** Use `docker stop` (not `docker kill` or `docker rm -f`), so that with Litestream the newest pastes are synced to your bucket before the container exits.
-- **Rebuild regularly** with `docker build --pull` to pick up security fixes in the base image.
+- **Stay up to date.** Pull new images with `docker pull zeroutin/logpasta` and recreate the container. If you build the image yourself, rebuild regularly with `docker build --pull` to pick up security fixes in the base image.
 
 For example, behind nginx on the same host:
 
@@ -116,7 +112,7 @@ docker run \
   -p 127.0.0.1:3001:3001/tcp \
   --volume "${PWD}/data:/app/data" \
   --name logpasta \
-  logpasta \
+  zeroutin/logpasta \
   -perminutelimit 10
 ```
 
@@ -149,9 +145,9 @@ server {
 }
 ```
 
-## Upgrading from LogPaste
+## Migrating from LogPaste
 
-LogPasta uses the same database file, Litestream backup format, flags, and environment variables as LogPaste 0.3.5, so you can switch images without migrating anything. Changes you might notice:
+LogPasta uses the same database file, Litestream backup format, flags, and environment variables as LogPaste 0.3.5, so you can switch images without converting anything. Changes you might notice:
 
 - The default site title is "LogPasta". Set `-title` to choose your own.
 - HTML in `-title` and `-subtitle` is shown as text. `-footer` still accepts HTML.
@@ -190,9 +186,15 @@ You can adjust behavior of the Docker container by passing these parameters with
 | `LITESTREAM_ACCESS_KEY_ID`     | AWS access key ID for an IAM role with access to the bucket where you want to replicate data.                                                                                                                                                                                                                                                                                                                                      |
 | `LITESTREAM_SECRET_ACCESS_KEY` | AWS secret access key for an IAM role with access to the bucket where you want to replicate data.                                                                                                                                                                                                                                                                                                                                  |
 
-### Docker build args
+### Building the Docker image yourself
 
-If you rebuild the Docker image from source, you can adjust the build behavior with `docker build --build-arg`:
+To build the image from this repository instead of pulling it:
+
+```bash
+docker build --pull --tag logpasta .
+```
+
+Then use `logpasta` as the image name in the examples above. You can adjust the build with `docker build --build-arg`:
 
 | Build Arg            | Meaning                                                                                                                                | Default Value |
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
