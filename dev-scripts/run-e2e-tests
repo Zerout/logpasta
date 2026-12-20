@@ -16,9 +16,18 @@ readonly EXTRA_FLAGS
 # Exit on unset variable.
 set -u
 
+# Prefer the Compose plugin ("docker compose"), and fall back to the older
+# standalone docker-compose where the plugin isn't installed.
+if docker compose version >/dev/null 2>&1; then
+  COMPOSE=(docker compose)
+else
+  COMPOSE=(docker-compose)
+fi
+readonly COMPOSE
+
 cd e2e
 COMPOSE_DOCKER_CLI_BUILD=1 DOCKER_BUILDKIT=1 \
-  docker-compose up \
+  "${COMPOSE[@]}" up \
     --exit-code-from playwright \
     --abort-on-container-exit \
     ${EXTRA_FLAGS}

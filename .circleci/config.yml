@@ -5,7 +5,7 @@ executors:
       - image: cimg/base:stable
   go:
     docker:
-      - image: cimg/go:1.27.3
+      - image: cimg/go:1.27.5
   node:
     docker:
       - image: cimg/node:20.6.1
@@ -204,8 +204,8 @@ jobs:
             docker buildx build \
               --push \
               --platform "$BUILD_TARGETS" \
-              --tag "mtlynch/logpaste:${CIRCLE_TAG}" \
-              --tag mtlynch/logpaste:latest \
+              --tag "${DOCKERHUB_USERNAME}/logpasta:${CIRCLE_TAG}" \
+              --tag "${DOCKERHUB_USERNAME}/logpasta:latest" \
               .
 workflows:
   version: 2
