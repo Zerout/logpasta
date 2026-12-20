@@ -67,7 +67,8 @@ func (d db) Close() error {
 
 func ensureDirExists(dir string) {
 	if _, err := os.Stat(dir); os.IsNotExist(err) {
-		if err := os.Mkdir(dir, os.ModePerm); err != nil {
+		// Pastes are private data: only the server's user may read them.
+		if err := os.Mkdir(dir, 0o700); err != nil {
 			panic(err)
 		}
 	}

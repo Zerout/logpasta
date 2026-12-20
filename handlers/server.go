@@ -42,7 +42,17 @@ type defaultServer struct {
 
 // Router returns the underlying router interface for the server.
 func (s defaultServer) Router() http.Handler {
-	return s.router
+	return forbidContentSniffing(s.router)
+}
+
+// forbidContentSniffing tells browsers to trust the Content-Type of every
+// response, so that, for example, a text/plain paste is never treated as a
+// script or HTML.
+func forbidContentSniffing(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		next.ServeHTTP(w, r)
+	})
 }
 
 // Close releases the server's datastore.

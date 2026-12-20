@@ -23,13 +23,16 @@ func (s defaultServer) pasteGet() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("id")
 		w.Header().Set("Content-Type", "text/plain; charset=UTF-8")
+		// Pastes are untrusted. Even if a browser ever rendered one as a page,
+		// it must not load anything or run scripts.
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
 		contents, err := s.store.GetEntry(id)
 		if err != nil {
 			if _, ok := errors.AsType[store.EntryNotFoundError](err); ok {
 				http.Error(w, "entry not found", http.StatusNotFound)
 				return
 			}
-			log.Printf("failed to retrieve entry %s from datastore: %v", id, err)
+			log.Printf("failed to retrieve entry %q from datastore: %v", id, err)
 			http.Error(w, "failed to retrieve entry", http.StatusInternalServerError)
 			return
 		}
@@ -77,7 +80,7 @@ func (s defaultServer) pastePut() http.HandlerFunc {
 			Id: id,
 		}
 		if err := json.NewEncoder(w).Encode(resp); err != nil {
-			panic(err)
+			log.Printf("failed to write response: %v", err)
 		}
 	}
 }
@@ -166,6 +169,11 @@ func parsePasteFromMultipartFormFile(f *multipart.Form, w http.ResponseWriter) (
 	if !ok {
 		return "", false
 	}
+	defer func() {
+		if err := file.Close(); err != nil {
+			log.Printf("failed to close form file: %v", err)
+		}
+	}()
 
 	body, err := io.ReadAll(file)
 	if err != nil {
