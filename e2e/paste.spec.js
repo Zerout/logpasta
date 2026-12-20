@@ -3,8 +3,8 @@ const { test, expect } = require("@playwright/test");
 test("pastes an entry", async ({ page }) => {
   await page.goto("/");
 
-  await page.fill("#upload-textarea", "test upload data");
-  await page.click("#upload");
+  await page.locator("#upload-textarea").fill("test upload data");
+  await page.locator("#upload").click();
 
   const resultLink = page.locator("#result a");
   await expect(resultLink).toHaveText(/.+/);
