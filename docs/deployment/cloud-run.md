@@ -90,13 +90,23 @@ MAX_INSTANCES="1"
 gcloud beta run deploy \
   "${GCR_SERVICE_NAME}" \
   --image "${LOGPASTE_GCR_URL}" \
-  --set-env-vars "DB_REPLICA_URL=gcs://${GCS_BUCKET}/db LP_BEHIND_PROXY=y" \
+  --set-env-vars "DB_REPLICA_URL=gcs://${GCS_BUCKET}/db,LP_BEHIND_PROXY=y" \
   --allow-unauthenticated \
   --region "${GCP_REGION}" \
   --execution-environment gen2 \
   --no-cpu-throttling \
   --max-instances "${MAX_INSTANCES}"
 ```
+
+If you deployed with an earlier version of this guide, it separated these two variables with a space, which `gcloud` doesn't split on: `LP_BEHIND_PROXY` was never set, and Litestream stored your backup under the folder `db LP_BEHIND_PROXY=y` in your bucket. Before you redeploy with the command above, copy the backup to the new folder, or the new instance will start with an empty database. For example:
+
+```bash
+gcloud storage cp --recursive \
+  "gs://${GCS_BUCKET}/db LP_BEHIND_PROXY=y/generations" \
+  "gs://${GCS_BUCKET}/db/"
+```
+
+On Cloud Run, LogPasta can't reliably tell clients apart: Google's front end may add its own address to `X-Forwarded-For`, and it doesn't send a client-IP header that `LP_CLIENT_IP_HEADER` could use. Don't rely on `-perminutelimit` here.
 
 If the deploy is successful, you'll see a message like the following:
 

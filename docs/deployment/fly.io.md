@@ -1,6 +1,8 @@
 # Deploy LogPaste to fly.io
 
 > **Note for LogPasta:** this guide was written for the original LogPaste and uses its prebuilt `mtlynch/logpaste` Docker images. LogPasta doesn't publish images yet, so build one with `docker build --pull --tag logpasta .` and push it to your platform's container registry instead. Pricing and free-tier details may be out of date.
+>
+> On Fly.io, also set `LP_CLIENT_IP_HEADER=Fly-Client-IP` (`make-fly-config` now does this). The last `X-Forwarded-For` entry on Fly.io is your app's own address, so without it LogPasta would treat every visitor as the same client.
 
 fly.io is the best host I've found for LogPaste. You can run up to three instances 24/7 for a month under their free tier, which includes free SSL certificates.
 

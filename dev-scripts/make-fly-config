@@ -47,6 +47,7 @@ kill_timeout = 5
 [env]
   PORT = "3001"
   LP_BEHIND_PROXY="yes"
+  LP_CLIENT_IP_HEADER="Fly-Client-IP"
 
 [build]
   image = "mtlynch/logpaste"

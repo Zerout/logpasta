@@ -48,7 +48,7 @@ docker run \
 
 If you specify settings for an S3 bucket, LogPasta will use [Litestream](https://litestream.io/) to automatically replicate your data to S3.
 
-You can kill the container and start it later, and it will restore your data from the S3 bucket and continue as if there was no interruption.
+You can stop the container with `docker stop`, remove it, and start a new one later, and it will restore your data from the S3 bucket and continue as if there was no interruption. Don't use `docker kill` or `docker rm -f`: they skip the final sync, so the newest pastes could be lost.
 
 ```bash
 LITESTREAM_ACCESS_KEY_ID=YOUR-ACCESS-ID
@@ -95,7 +95,8 @@ Anyone who knows a paste's URL can read it, and logs often contain secrets, so t
 
 - **Serve it over HTTPS.** LogPasta itself only speaks plain HTTP. Put a reverse proxy that handles TLS, such as nginx or Caddy, in front of it.
 - **Make the proxy the only way in.** Ports published with `docker run -p` bypass host firewalls such as UFW. If your proxy runs on the same host, publish the port on loopback only (`-p 127.0.0.1:3001:3001`), or put both containers on one Docker network and don't publish the port at all.
-- **Tell LogPasta about the proxy.** Set `LP_BEHIND_PROXY=y` so logs and rate limits use real client IPs instead of the proxy's. With nginx, also set `LP_CLIENT_IP_HEADER=X-Real-IP`.
+- **Tell LogPasta about the proxy.** Set `LP_BEHIND_PROXY=y` so logs and rate limits use real client IPs instead of the proxy's. Then make the proxy report the client IP in a header it always sets itself, and name that header in `LP_CLIENT_IP_HEADER`: with nginx, add `proxy_set_header X-Real-IP $remote_addr;` and set `LP_CLIENT_IP_HEADER=X-Real-IP`; on Fly.io, set `LP_CLIENT_IP_HEADER=Fly-Client-IP`. Without `LP_CLIENT_IP_HEADER`, your proxy must add `X-Forwarded-For` to every request, or clients can pretend to be someone else.
+- **Keep your data.** Mount a volume on `/app/data` or set up Litestream (`DB_REPLICA_URL`). Otherwise, removing or recreating the container, for example to upgrade it, deletes every paste.
 - **Limit uploads.** Uploads are unlimited by default and kept forever. Use `-perminutelimit`, or rate-limit in your proxy as in the example below.
 - **Stop it gracefully.** Use `docker stop` (not `docker kill` or `docker rm -f`), so that with Litestream the newest pastes are synced to your bucket before the container exits.
 - **Rebuild regularly** with `docker build --pull` to pick up security fixes in the base image.
@@ -112,6 +113,7 @@ docker run \
   -e "LP_BEHIND_PROXY=y" \
   -e "LP_CLIENT_IP_HEADER=X-Real-IP" \
   -p 127.0.0.1:3001:3001/tcp \
+  --volume "${PWD}/data:/app/data" \
   --name logpasta \
   logpasta \
   -perminutelimit 10
@@ -131,6 +133,8 @@ server {
 
     location / {
         proxy_pass http://127.0.0.1:3001;
+        # Use $http_host instead if nginx listens on a port other than 443,
+        # so that paste URLs keep the port.
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -151,7 +155,9 @@ LogPasta uses the same database file, Litestream backup format, flags, and envir
 - The default site title is "LogPasta". Set `-title` to choose your own.
 - HTML in `-title` and `-subtitle` is shown as text. `-footer` still accepts HTML.
 - The homepage only loads scripts, styles, and images from your own server, and other sites can't embed it in a frame. Parts of a custom `-footer` that use inline `style` attributes or external images or scripts won't display.
-- With `LP_BEHIND_PROXY`, the client IP comes from the last `X-Forwarded-For` entry (added by your proxy) instead of the first (which clients can forge). If you run more than one proxy in a row, such as Cloudflare in front of nginx, set `LP_CLIENT_IP_HEADER`.
+- With `LP_BEHIND_PROXY`, the client IP comes from the last `X-Forwarded-For` entry instead of the first (which clients can forge), or from `LP_CLIENT_IP_HEADER` if you set it. On some platforms the last entry is the platform's own address, so set `LP_CLIENT_IP_HEADER` there: `Fly-Client-IP` on Fly.io, or the client-IP header of your first proxy if you run several in a row, such as Cloudflare in front of nginx. On Google Cloud Run there's no such header, so don't rely on `-perminutelimit` there.
+- The RFC 7239 `Forwarded` header is no longer used to find client IPs. If your proxy sends only that header, make it send `X-Forwarded-For` or `X-Real-IP` as well.
+- With `-perminutelimit`, IPv6 clients in the same /64 network now share one limit, since one user can usually switch between all of its addresses.
 - `docker stop` now finishes within about a second instead of waiting for Docker's 10-second timeout.
 
 ## Parameters
@@ -171,15 +177,15 @@ LogPasta uses the same database file, Litestream backup format, flags, and envir
 
 You can adjust behavior of the Docker container by passing these parameters with `docker run -e`:
 
-| Environment Variable           | Meaning                                                                                                                                                                                                                                                                                           |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PORT`                         | TCP port on which to listen for HTTP connections (defaults to 3001)                                                                                                                                                                                                                               |
-| `LP_BEHIND_PROXY`              | Set to `y` when clients can reach LogPasta only through your reverse proxy. LogPasta then uses the client IP your proxy reports (for logs and rate limiting) and generates `https://` paste URLs. Uses the last `X-Forwarded-For` entry (the one your proxy added), or `X-Real-IP`.               |
-| `LP_CLIENT_IP_HEADER`          | Optional, with `LP_BEHIND_PROXY`. Name of the one header your proxy sets to the client IP, such as `X-Real-IP` (nginx with `proxy_set_header X-Real-IP $remote_addr;`), `CF-Connecting-IP` or `Fly-Client-IP`. Your proxy must overwrite this header, never pass through a value the client sent. |
-| `DB_REPLICA_URL`               | S3 URL where you want to replicate the LogPasta datastore (e.g., `s3://mybucket.mydomain.com/db`)                                                                                                                                                                                                 |
-| `LITESTREAM_REGION`            | AWS region where your S3 bucket is located                                                                                                                                                                                                                                                        |
-| `LITESTREAM_ACCESS_KEY_ID`     | AWS access key ID for an IAM role with access to the bucket where you want to replicate data.                                                                                                                                                                                                     |
-| `LITESTREAM_SECRET_ACCESS_KEY` | AWS secret access key for an IAM role with access to the bucket where you want to replicate data.                                                                                                                                                                                                 |
+| Environment Variable           | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PORT`                         | TCP port on which to listen for HTTP connections (defaults to 3001)                                                                                                                                                                                                                                                                                                                                                                |
+| `LP_BEHIND_PROXY`              | Set to `y` when clients can reach LogPasta only through your reverse proxy. LogPasta then logs and rate-limits by the client IP your proxy reports, and generates `https://` paste URLs. Unless `LP_CLIENT_IP_HEADER` is set, that's the last `X-Forwarded-For` entry (or `X-Real-IP` when there's no `X-Forwarded-For`), so your proxy must add `X-Forwarded-For` to every request, as nginx's `$proxy_add_x_forwarded_for` does. |
+| `LP_CLIENT_IP_HEADER`          | Optional, with `LP_BEHIND_PROXY`. Name of a header your proxy always sets to the client IP, overwriting any value the client sent; LogPasta then uses only that header. Examples: `X-Real-IP` with nginx's `proxy_set_header X-Real-IP $remote_addr;`, `Fly-Client-IP` on Fly.io, `CF-Connecting-IP` behind Cloudflare (if clients can't bypass Cloudflare).                                                                       |
+| `DB_REPLICA_URL`               | S3 URL where you want to replicate the LogPasta datastore (e.g., `s3://mybucket.mydomain.com/db`)                                                                                                                                                                                                                                                                                                                                  |
+| `LITESTREAM_REGION`            | AWS region where your S3 bucket is located                                                                                                                                                                                                                                                                                                                                                                                         |
+| `LITESTREAM_ACCESS_KEY_ID`     | AWS access key ID for an IAM role with access to the bucket where you want to replicate data.                                                                                                                                                                                                                                                                                                                                      |
+| `LITESTREAM_SECRET_ACCESS_KEY` | AWS secret access key for an IAM role with access to the bucket where you want to replicate data.                                                                                                                                                                                                                                                                                                                                  |
 
 ### Docker build args
 
