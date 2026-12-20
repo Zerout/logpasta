@@ -101,14 +101,15 @@ docker run \
 
 You can adjust behavior of the Docker container by passing these parameters with `docker run -e`:
 
-| Environment Variable           | Meaning                                                                                           |
-| ------------------------------ | ------------------------------------------------------------------------------------------------- |
-| `PORT`                         | TCP port on which to listen for HTTP connections (defaults to 3001)                               |
-| `LP_BEHIND_PROXY`              | Set to `y` if running behind an HTTP proxy to improve logging                                     |
-| `DB_REPLICA_URL`               | S3 URL where you want to replicate the LogPaste datastore (e.g., `s3://mybucket.mydomain.com/db`) |
-| `LITESTREAM_REGION`            | AWS region where your S3 bucket is located                                                        |
-| `LITESTREAM_ACCESS_KEY_ID`     | AWS access key ID for an IAM role with access to the bucket where you want to replicate data.     |
-| `LITESTREAM_SECRET_ACCESS_KEY` | AWS secret access key for an IAM role with access to the bucket where you want to replicate data. |
+| Environment Variable           | Meaning                                                                                                                                                                                                                                                                                           |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PORT`                         | TCP port on which to listen for HTTP connections (defaults to 3001)                                                                                                                                                                                                                               |
+| `LP_BEHIND_PROXY`              | Set to `y` when clients can reach LogPaste only through your reverse proxy. LogPaste then uses the client IP your proxy reports (for logs and rate limiting) and generates `https://` paste URLs. Uses the last `X-Forwarded-For` entry (the one your proxy added), or `X-Real-IP`.               |
+| `LP_CLIENT_IP_HEADER`          | Optional, with `LP_BEHIND_PROXY`. Name of the one header your proxy sets to the client IP, such as `X-Real-IP` (nginx with `proxy_set_header X-Real-IP $remote_addr;`), `CF-Connecting-IP` or `Fly-Client-IP`. Your proxy must overwrite this header, never pass through a value the client sent. |
+| `DB_REPLICA_URL`               | S3 URL where you want to replicate the LogPaste datastore (e.g., `s3://mybucket.mydomain.com/db`)                                                                                                                                                                                                 |
+| `LITESTREAM_REGION`            | AWS region where your S3 bucket is located                                                                                                                                                                                                                                                        |
+| `LITESTREAM_ACCESS_KEY_ID`     | AWS access key ID for an IAM role with access to the bucket where you want to replicate data.                                                                                                                                                                                                     |
+| `LITESTREAM_SECRET_ACCESS_KEY` | AWS secret access key for an IAM role with access to the bucket where you want to replicate data.                                                                                                                                                                                                 |
 
 ### Docker build args
 

@@ -48,7 +48,7 @@ func main() {
 	}, *perMinuteLimit, maxCharLimit)
 	h := gorilla.LoggingHandler(os.Stdout, server.Router())
 	if os.Getenv("LP_BEHIND_PROXY") != "" {
-		h = gorilla.ProxyIPHeadersHandler(h)
+		h = handlers.ProxyIPHeadersHandler(h, os.Getenv("LP_CLIENT_IP_HEADER"))
 	}
 	http.Handle("/", h)
 
