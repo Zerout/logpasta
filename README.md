@@ -4,7 +4,7 @@
 
 A minimalist web service for uploading and sharing log files.
 
-LogPasta is a maintained fork of [LogPaste](https://github.com/mtlynch/logpaste) by Michael Lynch.
+LogPasta is a fork of [LogPaste](https://github.com/mtlynch/logpaste) by Michael Lynch.
 
 [![LogPasta animated demo](.readme-assets/demo.gif)](.readme-assets/demo.gif)
 
