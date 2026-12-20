@@ -21,6 +21,18 @@ func CachingFileServer(h http.Handler) http.Handler {
 	})
 }
 
+// legacyEmbedScriptHandler serves logpasta.js at the script's old LogPaste URL,
+// so pages that embed /static/js/logpaste.js keep working.
+func legacyEmbedScriptHandler() http.Handler {
+	files := GetStaticFilesHandler()
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		renamed := r.Clone(r.Context())
+		renamed.URL.Path = "/static/js/logpasta.js"
+		renamed.URL.RawPath = ""
+		files.ServeHTTP(w, renamed)
+	})
+}
+
 // GetStaticFilesHandler returns an http.Handler that serves static files from the embedded filesystem
 func GetStaticFilesHandler() http.Handler {
 	// Get the static subdirectory as a filesystem

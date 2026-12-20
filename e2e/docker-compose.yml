@@ -4,7 +4,7 @@ services:
     image: emberstack/sftp:build-5.1.66-amd64
     volumes:
       - ./sftp.json:/app/config/sftp.json:ro
-  logpaste:
+  logpasta:
     build:
       context: ../
     entrypoint: /app/e2e/wait-for-sftp.bash
@@ -25,9 +25,9 @@ services:
         "npm ci && npx playwright test --config /app/playwright.config.js",
       ]
     depends_on:
-      - logpaste
+      - logpasta
     environment:
-      - PLAYWRIGHT_BASE_URL=http://logpaste:3333
+      - PLAYWRIGHT_BASE_URL=http://logpasta:3333
     working_dir: /app
     volumes:
       - ../:/app

@@ -43,7 +43,7 @@ for d in ./*_*; do
   tar \
     --create \
     --compress \
-    --file="${OUTPUT_DIR}/logpaste-v${VERSION}-${OS}-${ARCH}.tar.gz" \
-    logpaste
+    --file="${OUTPUT_DIR}/logpasta-v${VERSION}-${OS}-${ARCH}.tar.gz" \
+    logpasta
   popd
 done

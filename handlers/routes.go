@@ -13,6 +13,7 @@ func notFound() http.HandlerFunc {
 func (s *defaultServer) routes() {
 	s.router.HandleFunc("GET /favicon.ico", notFound())
 	s.router.Handle("GET /static/", GetStaticFilesHandler())
+	s.router.Handle("GET /static/js/logpaste.js", legacyEmbedScriptHandler())
 	s.router.HandleFunc("GET /{id}", s.pasteGet())
 	s.router.HandleFunc("OPTIONS /{$}", s.pasteOptions())
 	s.router.Handle("PUT /{$}", s.ipRateLimiter.Limit(s.pastePut()))

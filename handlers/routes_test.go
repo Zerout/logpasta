@@ -129,6 +129,20 @@ func TestRoutes(t *testing.T) {
 			status:      http.StatusOK,
 		},
 		{
+			description: "GET embed script",
+			method:      http.MethodGet,
+			path:        "/static/js/logpasta.js",
+			status:      http.StatusOK,
+			body:        "window.logpasta",
+		},
+		{
+			description: "GET embed script at its old LogPaste URL",
+			method:      http.MethodGet,
+			path:        "/static/js/logpaste.js",
+			status:      http.StatusOK,
+			body:        "window.logpasta",
+		},
+		{
 			description: "GET missing static file",
 			method:      http.MethodGet,
 			path:        "/static/not-found.css",

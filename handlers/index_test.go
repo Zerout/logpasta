@@ -52,17 +52,17 @@ func TestHomepageEscapesTitleAndSubtitle(t *testing.T) {
 func TestHomepageRendersDefaultsUnchanged(t *testing.T) {
 	t.Chdir("..")
 	w := serveHomepage(t, SiteProperties{
-		Title:    "LogPaste",
+		Title:    "LogPasta",
 		Subtitle: "A minimalist, open-source debug log upload service",
 		ShowDocs: true,
 	}, http.MethodGet)
 
 	body := w.Body.String()
 	for _, want := range []string{
-		"<title>LogPaste</title>",
-		"<h1>LogPaste</h1>",
+		"<title>LogPasta</title>",
+		"<h1>LogPasta</h1>",
 		`<p class="subtitle">A minimalist, open-source debug log upload service</p>`,
-		"LogPaste's source is available",
+		"LogPasta's source is available",
 		`<script src="/static/third-party/prism/prism.js" data-manual></script>`,
 		`<script src="/static/js/app.js"></script>`,
 	} {
@@ -79,7 +79,7 @@ func TestHomepageRestrictsWhatTheBrowserMayLoad(t *testing.T) {
 	t.Chdir("..")
 	for _, method := range []string{http.MethodGet, http.MethodHead} {
 		t.Run(method, func(t *testing.T) {
-			w := serveHomepage(t, SiteProperties{Title: "LogPaste", ShowDocs: true}, method)
+			w := serveHomepage(t, SiteProperties{Title: "LogPasta", ShowDocs: true}, method)
 			csp := w.Header().Get("Content-Security-Policy")
 			for _, directive := range []string{
 				"default-src 'self'",
@@ -102,7 +102,7 @@ func TestHomepageRestrictsWhatTheBrowserMayLoad(t *testing.T) {
 
 func TestHomepageReportsMissingTemplate(t *testing.T) {
 	t.Chdir(t.TempDir())
-	w := serveHomepage(t, SiteProperties{Title: "LogPaste"}, http.MethodGet)
+	w := serveHomepage(t, SiteProperties{Title: "LogPasta"}, http.MethodGet)
 	if got, want := w.Code, http.StatusInternalServerError; got != want {
 		t.Fatalf("status=%d, want=%d", got, want)
 	}

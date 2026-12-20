@@ -23,7 +23,7 @@ RUN TARGETPLATFORM="${TARGETPLATFORM}" ./dev-scripts/build-backend "prod"
 
 FROM scratch AS artifact
 # hadolint ignore=DL3045
-COPY --from=backend_builder /app/bin/logpaste ./
+COPY --from=backend_builder /app/bin/logpasta ./
 
 # Build Litestream from its unmodified release source with the same Go
 # toolchain as LogPasta, so the binary gets current Go security fixes. The
@@ -48,7 +48,7 @@ FROM alpine:3.25
 RUN apk upgrade --no-cache && \
     apk add --no-cache bash
 
-COPY --from=backend_builder /app/bin/logpaste /app/logpaste
+COPY --from=backend_builder /app/bin/logpasta /app/logpasta
 COPY --from=litestream_builder /go/bin/litestream /app/litestream
 COPY ./docker-entrypoint /app/docker-entrypoint
 COPY ./litestream.yml /etc/litestream.yml

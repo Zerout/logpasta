@@ -46,7 +46,7 @@ set -x
 
 
 # Ensure that arguments stay quoted.
-LP_LAUNCH_CMD="/app/logpaste"
+LP_LAUNCH_CMD="/app/logpasta"
 for arg in "$@"; do
   LP_LAUNCH_CMD="${LP_LAUNCH_CMD} $(printf '%q' "$arg")"
 done

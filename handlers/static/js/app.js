@@ -1,7 +1,7 @@
 "use strict";
 
 // Make ESLint happy.
-/* global Prism, logpaste */
+/* global Prism, logpasta */
 
 const baseUrl = document.location.origin;
 
@@ -30,11 +30,11 @@ const jsExample = document.getElementById("js-example");
 if (jsExample) {
   jsExample.innerHTML = Prism.highlight(
     `
-<script src="${baseUrl}/static/js/logpaste.js"></script>
+<script src="${baseUrl}/static/js/logpasta.js"></script>
 <script>
 const text = "some text I want to upload";
 
-logpaste.uploadText(text, "${baseUrl}").then((id) => {
+logpasta.uploadText(text, "${baseUrl}").then((id) => {
   console.log(\`uploaded to ${baseUrl}/\${id}\`);
 });
 </script>
@@ -86,7 +86,7 @@ function displayError(error) {
 
 document.getElementById("upload").addEventListener("click", () => {
   const textToUpload = document.getElementById("upload-textarea").value;
-  logpaste
+  logpasta
     .uploadText(textToUpload)
     .then((id) => {
       displayResult(id);

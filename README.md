@@ -22,7 +22,7 @@ LogPasta is a maintained fork of [LogPaste](https://github.com/mtlynch/logpaste)
 ### From source
 
 ```bash
-PORT=3001 go run cmd/logpaste/main.go
+PORT=3001 go run ./cmd/logpasta
 ```
 
 ### From Docker
@@ -159,6 +159,8 @@ LogPasta uses the same database file, Litestream backup format, flags, and envir
 - The RFC 7239 `Forwarded` header is no longer used to find client IPs. If your proxy sends only that header, make it send `X-Forwarded-For` or `X-Real-IP` as well.
 - With `-perminutelimit`, IPv6 clients in the same /64 network now share one limit, since one user can usually switch between all of its addresses.
 - `docker stop` now finishes within about a second instead of waiting for Docker's 10-second timeout.
+- The server program is now called `logpasta`: `/app/logpasta` in the Docker image and `cmd/logpasta` in the source. If you override the image's entrypoint, update that path.
+- The script for uploading from other websites is now `/static/js/logpasta.js` and defines `window.logpasta`. Pages that still load `/static/js/logpaste.js` or call `logpaste.uploadText()` keep working.
 
 ## Parameters
 

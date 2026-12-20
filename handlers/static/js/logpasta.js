@@ -25,9 +25,13 @@
       })
       .then((data) => data.id);
   }
-  if (!window.logpaste) {
-    window.logpaste = {
+  if (!window.logpasta) {
+    window.logpasta = {
       uploadText,
     };
+  }
+  // Older pages embedding LogPaste call window.logpaste, so keep that name too.
+  if (!window.logpaste) {
+    window.logpaste = window.logpasta;
   }
 })();
