@@ -30,11 +30,11 @@ const jsExample = document.getElementById("js-example");
 if (jsExample) {
   jsExample.innerHTML = Prism.highlight(
     `
-<script src="${baseUrl}/js/logpaste.js"></script>
+<script src="${baseUrl}/static/js/logpaste.js"></script>
 <script>
 const text = "some text I want to upload";
 
-logpaste.uploadText(text).then((id) => {
+logpaste.uploadText(text, "${baseUrl}").then((id) => {
   console.log(\`uploaded to ${baseUrl}/\${id}\`);
 });
 </script>
@@ -50,7 +50,7 @@ function displayResult(resultId) {
 
   const resultDiv = document.getElementById("result");
 
-  const resultUrl = `${document.location}${resultId}`;
+  const resultUrl = `${document.location.origin}/${resultId}`;
 
   const header = document.createElement("h3");
   header.innerText = "Shareable link";
