@@ -9,12 +9,12 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/mtlynch/logpaste.git"
+    "url": "git+https://github.com/Zerout/logpasta.git"
   },
   "author": "Michael Lynch",
   "license": "MIT",
   "bugs": {
-    "url": "https://github.com/mtlynch/logpaste/issues"
+    "url": "https://github.com/Zerout/logpasta/issues"
   },
   "devDependencies": {
     "@playwright/test": "^1.57.0",

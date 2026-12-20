@@ -33,7 +33,7 @@ Next, create your app on fly.io:
 RANDOM_SUFFIX="$(head /dev/urandom | tr -dc 'a-z0-9' | head -c 6 ; echo '')"
 APP_NAME="logpaste-${RANDOM_SUFFIX}"
 
-curl -s -L https://raw.githubusercontent.com/mtlynch/logpaste/master/dev-scripts/make-fly-config | \
+curl -s -L https://raw.githubusercontent.com/Zerout/logpasta/master/dev-scripts/make-fly-config | \
   bash /dev/stdin "${APP_NAME}"
 
 fly init "${APP_NAME}" --nowrite
