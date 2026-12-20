@@ -18,22 +18,6 @@
         "type": "github"
       }
     },
-    "flyctl-nixpkgs": {
-      "locked": {
-        "lastModified": 1707099344,
-        "narHash": "sha256-TtKolIs+Fm3rleTJ3/mCv391c42KILDnZq0f8PxhSc4=",
-        "owner": "NixOS",
-        "repo": "nixpkgs",
-        "rev": "0a254180b4cad6be45aa46dce896bdb8db5d2930",
-        "type": "github"
-      },
-      "original": {
-        "owner": "NixOS",
-        "repo": "nixpkgs",
-        "rev": "0a254180b4cad6be45aa46dce896bdb8db5d2930",
-        "type": "github"
-      }
-    },
     "go-nixpkgs": {
       "locked": {
         "lastModified": 1792498144,
@@ -101,7 +85,6 @@
     "root": {
       "inputs": {
         "flake-utils": "flake-utils",
-        "flyctl-nixpkgs": "flyctl-nixpkgs",
         "go-nixpkgs": "go-nixpkgs",
         "litestream-nixpkgs": "litestream-nixpkgs",
         "nodejs-nixpkgs": "nodejs-nixpkgs",

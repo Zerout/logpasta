@@ -1,7 +1,5 @@
 client-secret.json
 data/
-fly.toml
-fly.alias
 node_modules
 .direnv/
 e2e-results/

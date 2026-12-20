@@ -23,9 +23,6 @@
     # 1.57.0
     playwright-nixpkgs.url = "github:NixOS/nixpkgs/5f02c91314c8ba4afe83b256b023756412218535";
 
-    # 0.1.147 release
-    flyctl-nixpkgs.url = "github:NixOS/nixpkgs/0a254180b4cad6be45aa46dce896bdb8db5d2930";
-
     # 0.3.13 release
     litestream-nixpkgs.url = "github:NixOS/nixpkgs/a343533bccc62400e8a9560423486a3b6c11a23b";
   };
@@ -39,7 +36,6 @@
     shellcheck-nixpkgs,
     sqlfluff-nixpkgs,
     playwright-nixpkgs,
-    flyctl-nixpkgs,
     litestream-nixpkgs,
   } @ inputs:
     flake-utils.lib.eachDefaultSystem (system: let
@@ -50,7 +46,6 @@
       shellcheck = shellcheck-nixpkgs.legacyPackages.${system}.shellcheck;
       sqlfluff = sqlfluff-nixpkgs.legacyPackages.${system}.sqlfluff;
       playwright = playwright-nixpkgs.legacyPackages.${system}.playwright-driver.browsers;
-      flyctl = flyctl-nixpkgs.legacyPackages.${system}.flyctl;
       litestream = litestream-nixpkgs.legacyPackages.${system}.litestream;
     in {
       devShells.default = gopkg.mkShell.override {stdenv = gopkg.pkgsStatic.stdenv;} {
@@ -68,7 +63,6 @@
           shellcheck
           sqlfluff
           playwright
-          flyctl
           litestream
         ];
 
@@ -83,7 +77,6 @@
           echo "shellcheck" "$(shellcheck --version | grep '^version:')"
           sqlfluff --version
           echo "litestream" "$(litestream version)"
-          fly version | cut -d ' ' -f 1-3
           echo "node" "$(node --version)"
           echo "npm" "$(npm --version)"
           echo "sqlite" "$(sqlite3 --version | cut -d ' ' -f 1-2)"
