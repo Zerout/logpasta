@@ -42,12 +42,18 @@ func clientIPFromHeaders(h http.Header, clientIPHeader string) (netip.Addr, bool
 // several header lines. The entry may include a port.
 func lastIP(values []string) (netip.Addr, bool) {
 	entries := strings.Split(strings.Join(values, ","), ",")
-	last := strings.TrimSpace(entries[len(entries)-1])
-	if addrPort, err := netip.ParseAddrPort(last); err == nil {
-		return addrPort.Addr().Unmap(), true
+	addr, err := parseIP(strings.TrimSpace(entries[len(entries)-1]))
+	// A proxy never reports a client IP with an IPv6 zone (as in fe80::1%eth0),
+	// and netip accepts any text as a zone, which would then reach the logs.
+	if err != nil || addr.Zone() != "" {
+		return netip.Addr{}, false
 	}
-	if addr, err := netip.ParseAddr(last); err == nil {
-		return addr.Unmap(), true
+	return addr.Unmap(), true
+}
+
+func parseIP(s string) (netip.Addr, error) {
+	if addrPort, err := netip.ParseAddrPort(s); err == nil {
+		return addrPort.Addr(), nil
 	}
-	return netip.Addr{}, false
+	return netip.ParseAddr(s)
 }

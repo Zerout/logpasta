@@ -88,6 +88,28 @@ func TestProxyIPHeadersHandler(t *testing.T) {
 			remoteAddrWant: peer,
 		},
 		{
+			description: "IPv6 zones are rejected, as they can carry arbitrary text into logs",
+			headers: map[string][]string{
+				"X-Forwarded-For": {`2001:db8::7%admin "logged in" from [10.0.0.1]`},
+			},
+			remoteAddrWant: peer,
+		},
+		{
+			description:    "zoned link-local addresses are rejected",
+			headers:        map[string][]string{"X-Forwarded-For": {"fe80::1%eth0"}},
+			remoteAddrWant: peer,
+		},
+		{
+			description:    "zoned real-IP values are rejected",
+			headers:        map[string][]string{"X-Real-Ip": {"fe80::1%x - - [01/Jan/2026]"}},
+			remoteAddrWant: peer,
+		},
+		{
+			description:    "zoned IPv4-mapped addresses are rejected",
+			headers:        map[string][]string{"X-Forwarded-For": {"::ffff:198.51.100.1%x"}},
+			remoteAddrWant: peer,
+		},
+		{
 			description:    "configured header takes precedence over forwarded-for",
 			clientIPHeader: "X-Real-IP",
 			headers: map[string][]string{
