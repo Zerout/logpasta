@@ -1,5 +1,7 @@
 # Deploy LogPaste to Google Cloud Run
 
+> **Note for LogPasta:** this guide was written for the original LogPaste and uses its prebuilt `mtlynch/logpaste` Docker images. LogPasta doesn't publish images yet, so build one with `docker build --pull --tag logpasta .` and push it to your platform's container registry instead. Pricing and free-tier details may be out of date.
+
 It's possible to run LogPaste as a microservice on Google Cloud Run, Google's platform for launching Docker containers on-demand.
 
 Google Cloud Run launches your LogPaste instance in response to HTTP requests and then shuts it down during inactivity. This minimizes hosting costs, as you only pay for the time that your instance is running.
@@ -117,14 +119,15 @@ SERVICE_ACCOUNT_EMAIL="${SERVICE_ACCOUNT_NAME}@${GCP_PROJECT}.iam.gserviceaccoun
 
 # Create a new service account.
 gcloud iam service-accounts create \
-  "${GCR_SERVICE_NAME}" \
+  "${SERVICE_ACCOUNT_NAME}" \
   --description="LogPaste microservice, which can write to Cloud Storage"
 
-# Give service account write access to GCS.
-gcloud projects add-iam-policy-binding \
-  "${GCP_PROJECT}" \
+# Let the service account read and write objects in the LogPaste bucket only,
+# rather than administer every bucket in the project.
+gcloud storage buckets add-iam-policy-binding \
+  "gs://${GCS_BUCKET}" \
   --member="serviceAccount:${SERVICE_ACCOUNT_EMAIL}" \
-  --role="roles/storage.admin"
+  --role="roles/storage.objectAdmin"
 
 # Update LogPaste Cloud Run service to use your service account.
 gcloud run services update "${GCR_SERVICE_NAME}" \

@@ -1,5 +1,7 @@
 # Deploy LogPaste to fly.io
 
+> **Note for LogPasta:** this guide was written for the original LogPaste and uses its prebuilt `mtlynch/logpaste` Docker images. LogPasta doesn't publish images yet, so build one with `docker build --pull --tag logpasta .` and push it to your platform's container registry instead. Pricing and free-tier details may be out of date.
+
 fly.io is the best host I've found for LogPaste. You can run up to three instances 24/7 for a month under their free tier, which includes free SSL certificates.
 
 ## Pre-requisites

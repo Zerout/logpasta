@@ -13,7 +13,6 @@ LogPasta is a maintained fork of [LogPaste](https://github.com/mtlynch/logpaste)
 - Accept text uploads from command-line, JavaScript, and web UI
 - Simple to deploy
   - Runs in a single Docker container
-  - Fits in the free tier of Heroku
 - Easy database management
   - Syncs persistent data to any S3-compatible cloud storage provider
 - Customizable UI without changing source code
@@ -90,18 +89,83 @@ docker run \
   -perminutelimit 5
 ```
 
+## Securing your deployment
+
+Anyone who knows a paste's URL can read it, and logs often contain secrets, so treat your instance like any other internet-facing service:
+
+- **Serve it over HTTPS.** LogPasta itself only speaks plain HTTP. Put a reverse proxy that handles TLS, such as nginx or Caddy, in front of it.
+- **Make the proxy the only way in.** Ports published with `docker run -p` bypass host firewalls such as UFW. If your proxy runs on the same host, publish the port on loopback only (`-p 127.0.0.1:3001:3001`), or put both containers on one Docker network and don't publish the port at all.
+- **Tell LogPasta about the proxy.** Set `LP_BEHIND_PROXY=y` so logs and rate limits use real client IPs instead of the proxy's. With nginx, also set `LP_CLIENT_IP_HEADER=X-Real-IP`.
+- **Limit uploads.** Uploads are unlimited by default and kept forever. Use `-perminutelimit`, or rate-limit in your proxy as in the example below.
+- **Stop it gracefully.** Use `docker stop` (not `docker kill` or `docker rm -f`), so that with Litestream the newest pastes are synced to your bucket before the container exits.
+- **Rebuild regularly** with `docker build --pull` to pick up security fixes in the base image.
+
+For example, behind nginx on the same host:
+
+```bash
+docker run \
+  --detach \
+  --restart unless-stopped \
+  --memory 512m \
+  --security-opt no-new-privileges \
+  -e "PORT=3001" \
+  -e "LP_BEHIND_PROXY=y" \
+  -e "LP_CLIENT_IP_HEADER=X-Real-IP" \
+  -p 127.0.0.1:3001:3001/tcp \
+  --name logpasta \
+  logpasta \
+  -perminutelimit 10
+```
+
+```nginx
+# In the http {} block: let each client IP upload 10 pastes per minute.
+map $request_method $logpasta_upload_client {
+    default "";
+    POST    $binary_remote_addr;
+    PUT     $binary_remote_addr;
+}
+limit_req_zone $logpasta_upload_client zone=logpasta_uploads:10m rate=10r/m;
+
+server {
+    # ... your listen, server_name and TLS settings ...
+
+    location / {
+        proxy_pass http://127.0.0.1:3001;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+
+        # LogPasta accepts pastes up to 2 MiB by default (-maxsize).
+        client_max_body_size 3m;
+        limit_req zone=logpasta_uploads burst=10 nodelay;
+        limit_req_status 429;
+    }
+}
+```
+
+## Upgrading from LogPaste
+
+LogPasta uses the same database file, Litestream backup format, flags, and environment variables as LogPaste 0.3.5, so you can switch images without migrating anything. Changes you might notice:
+
+- The default site title is "LogPasta". Set `-title` to choose your own.
+- HTML in `-title` and `-subtitle` is shown as text. `-footer` still accepts HTML.
+- The homepage only loads scripts, styles, and images from your own server, and other sites can't embed it in a frame. Parts of a custom `-footer` that use inline `style` attributes or external images or scripts won't display.
+- With `LP_BEHIND_PROXY`, the client IP comes from the last `X-Forwarded-For` entry (added by your proxy) instead of the first (which clients can forge). If you run more than one proxy in a row, such as Cloudflare in front of nginx, set `LP_CLIENT_IP_HEADER`.
+- `docker stop` now finishes within about a second instead of waiting for Docker's 10-second timeout.
+
 ## Parameters
 
 ### Command-line flags
 
-| Flag              | Meaning                                            | Default Value                                          |
-| ----------------- | -------------------------------------------------- | ------------------------------------------------------ |
-| `-title`          | Title to display on homepage                       | `"LogPasta"`                                           |
-| `-subtitle`       | Subtitle to display on homepage                    | `"A minimalist, open-source debug log upload service"` |
-| `-footer`         | Footer to display on homepage (may include HTML)   |                                                        |
-| `-showdocs`       | Whether to display usage documentation on homepage | `true`                                                 |
-| `-perminutelimit` | Number of pastes to allow per IP per minute        | `0` (no limit)                                         |
-| `-maxsize`        | Max file size users can upload                     | `2` (2 MiB)                                            |
+| Flag              | Meaning                                                                                             | Default Value                                          |
+| ----------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `-title`          | Title to display on homepage                                                                        | `"LogPasta"`                                           |
+| `-subtitle`       | Subtitle to display on homepage                                                                     | `"A minimalist, open-source debug log upload service"` |
+| `-footer`         | Footer to display on homepage (may include HTML)                                                    |                                                        |
+| `-showdocs`       | Whether to display usage documentation on homepage                                                  | `true`                                                 |
+| `-perminutelimit` | Uploads an IP may make in a burst; it then regains one per minute (IPv6 clients are grouped by /64) | `0` (no limit)                                         |
+| `-maxsize`        | Max file size users can upload                                                                      | `2` (2 MiB)                                            |
 
 ### Docker environment variables
 

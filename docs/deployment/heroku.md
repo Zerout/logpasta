@@ -1,5 +1,7 @@
 # Deploy LogPaste to Heroku
 
+> **Note for LogPasta:** this guide was written for the original LogPaste and uses its prebuilt `mtlynch/logpaste` Docker images. LogPasta doesn't publish images yet, so build one with `docker build --pull --tag logpasta .` and push it to your platform's container registry instead. Pricing and free-tier details may be out of date.
+
 Heroku is a fantastic match for LogPaste, as you can run it in a free dyno and pay only pennies per month for data storage on S3.
 
 ## Overview
