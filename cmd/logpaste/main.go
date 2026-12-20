@@ -1,16 +1,25 @@
 package main
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"log"
 	"net/http"
 	"os"
+	"os/signal"
+	"syscall"
+	"time"
 
 	gorilla "github.com/mtlynch/gorilla-handlers"
 
 	"github.com/mtlynch/logpaste/handlers"
 )
+
+// shutdownTimeout is how long in-flight requests may take to finish after a
+// stop signal. Docker kills containers 10 seconds after asking them to stop,
+// and Litestream still needs time for its final sync after LogPaste exits.
+const shutdownTimeout = 5 * time.Second
 
 func main() {
 	log.Print("Starting logpaste server")
@@ -31,12 +40,13 @@ func main() {
 	const charactersPerMiB = 1024 * 1024
 	maxCharLimit := *maxPasteMiB * charactersPerMiB
 
-	h := gorilla.LoggingHandler(os.Stdout, handlers.New(handlers.SiteProperties{
+	server := handlers.New(handlers.SiteProperties{
 		Title:      *title,
 		Subtitle:   *subtitle,
 		FooterHTML: *footer,
 		ShowDocs:   *showDocs,
-	}, *perMinuteLimit, maxCharLimit).Router())
+	}, *perMinuteLimit, maxCharLimit)
+	h := gorilla.LoggingHandler(os.Stdout, server.Router())
 	if os.Getenv("LP_BEHIND_PROXY") != "" {
 		h = gorilla.ProxyIPHeadersHandler(h)
 	}
@@ -46,7 +56,49 @@ func main() {
 	if port == "" {
 		port = "3001"
 	}
+	httpServer := newHTTPServer(fmt.Sprintf(":%s", port), *maxPasteMiB)
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	serveErr := make(chan error, 1)
+	go func() {
+		serveErr <- httpServer.ListenAndServe()
+	}()
 	log.Printf("Listening on %s", port)
 
-	log.Fatal(http.ListenAndServe(fmt.Sprintf(":%s", port), nil))
+	select {
+	case err := <-serveErr:
+		log.Fatal(err)
+	case <-ctx.Done():
+	}
+	// Restore default signal handling, so a second signal stops immediately.
+	stop()
+
+	log.Print("Shutting down")
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+	defer cancel()
+	if err := httpServer.Shutdown(shutdownCtx); err != nil {
+		log.Printf("failed to finish in-flight requests: %v", err)
+	}
+	if err := server.Close(); err != nil {
+		log.Printf("failed to close datastore: %v", err)
+	}
+}
+
+// newHTTPServer creates a server that serves http.DefaultServeMux with
+// timeouts, so slow or idle clients can't hold connections open forever
+// (e.g., slowloris attacks).
+func newHTTPServer(addr string, maxPasteMiB int64) *http.Server {
+	// Give each request at least five minutes, and a minute per MiB of the
+	// maximum paste size, so large uploads still work on slow connections.
+	requestTimeout := max(5*time.Minute, time.Duration(maxPasteMiB)*time.Minute)
+	return &http.Server{
+		Addr:              addr,
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       requestTimeout,
+		WriteTimeout:      requestTimeout,
+		IdleTimeout:       2 * time.Minute,
+		MaxHeaderBytes:    64 << 10,
+	}
 }

@@ -10,6 +10,7 @@ import (
 
 type Server interface {
 	Router() http.Handler
+	Close() error
 }
 
 func New(sp SiteProperties, perMinuteLimit int, maxCharLimit int64) Server {
@@ -42,4 +43,9 @@ type defaultServer struct {
 // Router returns the underlying router interface for the server.
 func (s defaultServer) Router() http.Handler {
 	return s.router
+}
+
+// Close releases the server's datastore.
+func (s defaultServer) Close() error {
+	return s.store.Close()
 }

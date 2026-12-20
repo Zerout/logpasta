@@ -5,6 +5,7 @@ import "fmt"
 type Store interface {
 	GetEntry(id string) (string, error)
 	InsertEntry(id string, contents string) error
+	Close() error
 }
 
 // EntryNotFoundError occurs when no entry exists with the given ID.

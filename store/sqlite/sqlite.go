@@ -61,6 +61,10 @@ func (d db) InsertEntry(id string, contents string) error {
 	return err
 }
 
+func (d db) Close() error {
+	return d.ctx.Close()
+}
+
 func ensureDirExists(dir string) {
 	if _, err := os.Stat(dir); os.IsNotExist(err) {
 		if err := os.Mkdir(dir, os.ModePerm); err != nil {
