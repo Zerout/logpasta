@@ -1,4 +1,4 @@
-module github.com/mtlynch/logpaste
+module github.com/Zerout/logpasta
 
 go 1.27.3
 

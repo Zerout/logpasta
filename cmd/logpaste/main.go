@@ -13,8 +13,8 @@ import (
 
 	gorilla "github.com/mtlynch/gorilla-handlers"
 
-	"github.com/mtlynch/logpaste/handlers"
-	"github.com/mtlynch/logpaste/store/sqlite"
+	"github.com/Zerout/logpasta/handlers"
+	"github.com/Zerout/logpasta/store/sqlite"
 )
 
 // shutdownTimeout is how long in-flight requests may take to finish after a

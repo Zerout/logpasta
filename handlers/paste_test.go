@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mtlynch/logpaste/store"
-	"github.com/mtlynch/logpaste/store/test_sqlite"
+	"github.com/Zerout/logpasta/store"
+	"github.com/Zerout/logpasta/store/test_sqlite"
 )
 
 const MaxPasteCharacters = 2 * 1024 * 1024

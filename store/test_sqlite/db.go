@@ -3,9 +3,9 @@ package test_sqlite
 import (
 	"fmt"
 
-	"github.com/mtlynch/logpaste/random"
-	"github.com/mtlynch/logpaste/store"
-	"github.com/mtlynch/logpaste/store/sqlite"
+	"github.com/Zerout/logpasta/random"
+	"github.com/Zerout/logpasta/store"
+	"github.com/Zerout/logpasta/store/sqlite"
 )
 
 func New() store.Store {

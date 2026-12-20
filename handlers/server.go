@@ -3,9 +3,9 @@ package handlers
 import (
 	"net/http"
 
-	"github.com/mtlynch/logpaste/limit"
-	"github.com/mtlynch/logpaste/store"
-	"github.com/mtlynch/logpaste/store/sqlite"
+	"github.com/Zerout/logpasta/limit"
+	"github.com/Zerout/logpasta/store"
+	"github.com/Zerout/logpasta/store/sqlite"
 )
 
 type Server interface {

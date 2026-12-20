@@ -11,8 +11,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/mtlynch/logpaste/random"
-	"github.com/mtlynch/logpaste/store"
+	"github.com/Zerout/logpasta/random"
+	"github.com/Zerout/logpasta/store"
 )
 
 type PastePutResponse struct {

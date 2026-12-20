@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mtlynch/logpaste/store/test_sqlite"
+	"github.com/Zerout/logpasta/store/test_sqlite"
 )
 
 func TestRoutes(t *testing.T) {

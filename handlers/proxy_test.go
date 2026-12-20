@@ -5,7 +5,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/mtlynch/logpaste/limit"
+	"github.com/Zerout/logpasta/limit"
 )
 
 func TestProxyIPHeadersHandler(t *testing.T) {
