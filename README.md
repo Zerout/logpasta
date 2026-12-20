@@ -114,9 +114,9 @@ You can adjust behavior of the Docker container by passing these parameters with
 
 If you rebuild the Docker image from source, you can adjust the build behavior with `docker build --build-arg`:
 
-| Build Arg            | Meaning                                                                     | Default Value |
-| -------------------- | --------------------------------------------------------------------------- | ------------- |
-| `litestream_version` | Version of [Litestream](https://litestream.io/) to use for data replication | `v0.3.9`      |
+| Build Arg            | Meaning                                                                                                                                | Default Value |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| `litestream_version` | Version of [Litestream](https://litestream.io/) to build for data replication. Keep it on `v0.3.x`: 0.5.x can't restore 0.3.x backups. | `v0.3.14`     |
 
 ## Deployment
 

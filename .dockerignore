@@ -11,3 +11,16 @@ LICENSE
 client-secret.json
 
 .*.env
+
+# Never send secrets, local data (it contains pastes), or build/test output to
+# the Docker build context.
+.git/
+.env.*
+data/
+node_modules/
+bin/
+dist/
+e2e-results/
+playwright-report/
+.direnv/
+.coverage.*

@@ -61,6 +61,7 @@ readonly BUILD_TAGS_JOINED
 export CGO_ENABLED=1
 
 go build \
+  -trimpath \
   -tags "${BUILD_TAGS_JOINED}" \
   -ldflags '-w -extldflags "-static"' \
   -o "${BINARY}" \
