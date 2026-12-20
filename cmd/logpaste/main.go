@@ -14,6 +14,7 @@ import (
 	gorilla "github.com/mtlynch/gorilla-handlers"
 
 	"github.com/mtlynch/logpaste/handlers"
+	"github.com/mtlynch/logpaste/store/sqlite"
 )
 
 // shutdownTimeout is how long in-flight requests may take to finish after a
@@ -45,7 +46,11 @@ func main() {
 		Subtitle:   *subtitle,
 		FooterHTML: *footer,
 		ShowDocs:   *showDocs,
-	}, *perMinuteLimit, maxCharLimit)
+	}, *perMinuteLimit, maxCharLimit, sqlite.Options{
+		// The Docker image runs Litestream when DB_REPLICA_URL is set, and
+		// Litestream checkpoints the database itself.
+		ExternalCheckpoints: os.Getenv("DB_REPLICA_URL") != "",
+	})
 	h := gorilla.LoggingHandler(os.Stdout, server.Router())
 	if os.Getenv("LP_BEHIND_PROXY") != "" {
 		h = handlers.ProxyIPHeadersHandler(h, os.Getenv("LP_CLIENT_IP_HEADER"))

@@ -13,10 +13,10 @@ type Server interface {
 	Close() error
 }
 
-func New(sp SiteProperties, perMinuteLimit int, maxCharLimit int64) Server {
+func New(sp SiteProperties, perMinuteLimit int, maxCharLimit int64, storeOpts sqlite.Options) Server {
 	s := defaultServer{
 		router:        http.NewServeMux(),
-		store:         sqlite.New("data/store.db"),
+		store:         sqlite.NewWithOptions("data/store.db", storeOpts),
 		siteProps:     sp,
 		ipRateLimiter: limit.New(perMinuteLimit),
 		maxCharLimit:  maxCharLimit,
