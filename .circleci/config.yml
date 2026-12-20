@@ -180,7 +180,7 @@ jobs:
           name: Upload binaries to GitHub release
           command: |
             gh release upload "${CIRCLE_TAG}" ./dist/* \
-              --repo "${CIRCLE_PROJECT_USERNAME}/${CIRCLE_PROJECT_REPONAME}"
+              --repo Zerout/logpasta
   publish_docker_images:
     executor: base
     environment:
