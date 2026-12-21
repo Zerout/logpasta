@@ -1,4 +1,3 @@
-version: "3.2"
 services:
   test_sftp:
     image: emberstack/sftp:build-5.1.66-amd64
@@ -16,6 +15,13 @@ services:
       - ./:/app/e2e
     depends_on:
       - test_sftp
+    # Playwright waits for this before it starts, so the tests don't race the
+    # server's startup (Litestream restore, migrations).
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:3333/"]
+      interval: 1s
+      timeout: 2s
+      retries: 60
   playwright:
     image: "mcr.microsoft.com/playwright:v1.57.0"
     command:
@@ -25,7 +31,8 @@ services:
         "npm ci && npx playwright test --config /app/playwright.config.js",
       ]
     depends_on:
-      - logpasta
+      logpasta:
+        condition: service_healthy
     environment:
       - PLAYWRIGHT_BASE_URL=http://logpasta:3333
     working_dir: /app
