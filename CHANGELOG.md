@@ -7,6 +7,20 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 The release workflow publishes each version's section below as its GitHub
 release notes, and refuses to release a version that has no section here.
 
+## [Unreleased]
+
+### Fixed
+
+- The release binaries now run on their own. The homepage template is
+  embedded in the binary instead of being read from `views/` in the working
+  directory, so the homepage no longer fails with an error when the binary
+  runs outside a copy of the source tree.
+
+### Added
+
+- Documented running LogPasta from the release binaries, verifying them with
+  `SHA256SUMS`, and replicating data with Litestream without Docker.
+
 ## [0.4.3] - 2026-12-21
 
 Upgrade straight to this version from 0.4.1 or earlier if you use Litestream
@@ -86,6 +100,7 @@ The first release of LogPasta, a fork of
 [LogPaste](https://github.com/mtlynch/logpaste) 0.3.5 by Michael Lynch. See the
 [release notes](https://github.com/Zerout/logpasta/releases/tag/0.4.0).
 
+[Unreleased]: https://github.com/Zerout/logpasta/compare/0.4.3...HEAD
 [0.4.3]: https://github.com/Zerout/logpasta/compare/0.4.2...0.4.3
 [0.4.2]: https://github.com/Zerout/logpasta/compare/0.4.1...0.4.2
 [0.4.1]: https://github.com/Zerout/logpasta/compare/0.4.0...0.4.1
