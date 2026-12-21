@@ -52,6 +52,9 @@ replica_url_scheme() {
   fi
 }
 
+# TEMPORARY: remove this function and its caller, keeping a check that stops
+# startup instead, before LogPasta 0.5.0 (see litestream-legacy/README.md).
+#
 # Litestream 0.5 restores 0.3.x backups itself, but only from S3 and local
 # files. For other replica types, restore a 0.3.x backup with the bundled
 # Litestream 0.3.x. Without this, LogPasta would start with an empty database

@@ -255,10 +255,9 @@ docker build --pull --tag logpasta .
 
 Then use `logpasta` as the image name in the examples above. You can adjust the build with `docker build --build-arg`:
 
-| Build Arg                   | Meaning                                                                                                                                                         | Default Value |
-| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| `litestream_version`        | Version of [Litestream](https://litestream.io/) to build for data replication. 0.5.x can restore 0.3.x backups but writes new backups in the LTX format.        | `v0.5.21`     |
-| `litestream_legacy_version` | Version of Litestream 0.3.x used only to restore 0.3.x backups from replica types that Litestream 0.5 can't read them from (Google Cloud Storage, Azure, SFTP). | `v0.3.14`     |
+| Build Arg            | Meaning                                                                                                                                                  | Default Value |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| `litestream_version` | Version of [Litestream](https://litestream.io/) to build for data replication. 0.5.x can restore 0.3.x backups but writes new backups in the LTX format. | `v0.5.21`     |
 
 ## Deployment
 

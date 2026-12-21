@@ -3,12 +3,6 @@
 # the LTX format.
 ARG litestream_version="v0.5.21"
 
-# Litestream 0.5 can only read 0.3.x backups from S3 and local files. For other
-# replica types (Google Cloud Storage, Azure Blob Storage, SFTP), the image
-# also carries Litestream 0.3.x, which docker-entrypoint uses only to restore
-# an existing 0.3.x backup when Litestream 0.5 finds no backup to restore.
-ARG litestream_legacy_version="v0.3.14"
-
 FROM golang:1.27.5 AS backend_builder
 
 ARG TARGETPLATFORM
@@ -45,16 +39,32 @@ RUN CGO_ENABLED=1 go install \
       -ldflags "-s -w -X 'main.Version=${litestream_version}' -extldflags '-static'" \
       "github.com/benbjohnson/litestream/cmd/litestream@${litestream_version}"
 
+# TEMPORARY: remove this stage, /app/litestream-legacy and the
+# litestream-legacy directory before LogPasta 0.5.0 (see
+# litestream-legacy/README.md). Litestream 0.5 can only read 0.3.x backups from
+# S3 and local files, so docker-entrypoint uses Litestream 0.3.14 to restore
+# 0.3.x backups from other replica types. It is built from its unmodified
+# release source, verified against the Go checksum database, with updated
+# dependencies from litestream-legacy/go.mod and go.sum.
 FROM golang:1.27.5 AS litestream_legacy_builder
 
-ARG litestream_legacy_version
+WORKDIR /src
 
-# hadolint ignore=DL3062
-RUN CGO_ENABLED=1 go install \
+# Run outside /src, as `go mod download` needs no module of its own here.
+# hadolint ignore=DL3003
+RUN cd /tmp && \
+    go mod download github.com/benbjohnson/litestream@v0.3.14 && \
+    cp -R "$(go env GOMODCACHE)/github.com/benbjohnson/litestream@v0.3.14/." /src && \
+    chmod -R u+w /src
+
+COPY ./litestream-legacy/go.mod ./litestream-legacy/go.sum /src/
+
+RUN CGO_ENABLED=1 go build \
       -trimpath \
       -tags osusergo,netgo,sqlite_omit_load_extension \
-      -ldflags "-s -w -X 'main.Version=${litestream_legacy_version}' -extldflags '-static'" \
-      "github.com/benbjohnson/litestream/cmd/litestream@${litestream_legacy_version}"
+      -ldflags "-s -w -X 'main.Version=v0.3.14' -extldflags '-static'" \
+      -o /go/bin/litestream \
+      ./cmd/litestream
 
 FROM alpine:3.25
 
@@ -66,6 +76,7 @@ RUN apk upgrade --no-cache && \
 
 COPY --from=backend_builder /app/bin/logpasta /app/logpasta
 COPY --from=litestream_builder /go/bin/litestream /app/litestream
+# TEMPORARY: remove before LogPasta 0.5.0 (see litestream-legacy/README.md).
 COPY --from=litestream_legacy_builder /go/bin/litestream /app/litestream-legacy
 COPY ./docker-entrypoint /app/docker-entrypoint
 COPY ./litestream.yml /etc/litestream.yml
