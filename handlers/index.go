@@ -1,14 +1,22 @@
 package handlers
 
 import (
+	"embed"
 	"html/template"
 	"log"
 	"net/http"
-	"path"
 )
 
 const indexFilename = "index.html"
-const viewsRootDir = "./views"
+
+// The homepage template is embedded, so the server binary runs on its own,
+// from any working directory.
+//
+//go:embed views/index.html
+var viewsFS embed.FS
+
+var indexTemplate = template.Must(
+	template.New(indexFilename).ParseFS(viewsFS, "views/"+indexFilename))
 
 // homepageContentSecurityPolicy lets the homepage load only its own scripts,
 // styles and images and talk only to this server, so injected markup could
@@ -26,14 +34,6 @@ type indexView struct {
 
 func (s defaultServer) serveIndexPage() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		indexTemplate, err := template.New(indexFilename).
-			ParseFiles(path.Join(viewsRootDir, indexFilename))
-		if err != nil {
-			log.Printf("failed to load homepage template: %v", err)
-			http.Error(w, "failed to load page", http.StatusInternalServerError)
-			return
-		}
-
 		w.Header().Set("Content-Security-Policy", homepageContentSecurityPolicy)
 		w.Header().Set("X-Frame-Options", "DENY")
 		if err := indexTemplate.ExecuteTemplate(w, indexFilename, indexView{
