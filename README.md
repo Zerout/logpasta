@@ -1,6 +1,5 @@
 # LogPasta
 
-[![CircleCI](https://dl.circleci.com/status-badge/img/circleci/FcJ5Dnhj5hmcMN59oBibxx/RKnAqMLd9ZRZqG2HAXUrMe/tree/master.svg?style=svg)](https://dl.circleci.com/status-badge/redirect/circleci/FcJ5Dnhj5hmcMN59oBibxx/RKnAqMLd9ZRZqG2HAXUrMe/tree/master)
 [![CI](https://github.com/Zerout/logpasta/actions/workflows/ci.yml/badge.svg)](https://github.com/Zerout/logpasta/actions/workflows/ci.yml)
 [![Docker Pulls](https://img.shields.io/docker/pulls/zeroutin/logpasta.svg?maxAge=604800)](https://hub.docker.com/r/zeroutin/logpasta/)
 [![License](http://img.shields.io/:license-mit-blue.svg?style=flat-square)](LICENSE)
