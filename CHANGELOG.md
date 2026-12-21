@@ -16,6 +16,12 @@ release notes, and refuses to release a version that has no section here.
   directory, so the homepage no longer fails with an error when the binary
   runs outside a copy of the source tree.
 
+- Release archives are gzip-compressed, as their `.tar.gz` names say. Earlier
+  archives used the legacy `compress` format, which `tar -xzf` happens to
+  open. The 0.4.3 release failed to package its binaries, so 0.4.3 was
+  published without them.
+- CI now checks that the release binaries can be packaged.
+
 ### Added
 
 - Documented running LogPasta from the release binaries, verifying them with

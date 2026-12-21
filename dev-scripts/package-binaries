@@ -42,7 +42,7 @@ for d in ./*_*; do
   pushd "$d"
   tar \
     --create \
-    --compress \
+    --gzip \
     --file="${OUTPUT_DIR}/logpasta-v${VERSION}-${OS}-${ARCH}.tar.gz" \
     logpasta
   popd
