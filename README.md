@@ -44,7 +44,7 @@ docker run \
 
 If you specify settings for an S3 bucket, LogPasta will use [Litestream](https://litestream.io/) to automatically replicate your data to S3.
 
-LogPasta 0.4.2 uses Litestream 0.5. If you are upgrading an existing deployment that sets `DB_REPLICA_URL`, see [Upgrading Litestream replication](#upgrading-litestream-replication).
+LogPasta 0.4.2 and later use Litestream 0.5. If you are upgrading an existing deployment that sets `DB_REPLICA_URL`, see [Upgrading Litestream replication](#upgrading-litestream-replication).
 
 You can stop the container with `docker stop`, remove it, and start a new one later, and it will restore your data from the S3 bucket and continue as if there was no interruption. Don't use `docker kill` or `docker rm -f`: they skip the final sync, so the newest pastes could be lost.
 
@@ -72,7 +72,9 @@ Some notes:
 
 ### Upgrading Litestream replication
 
-LogPasta 0.4.2 upgrades Litestream from 0.3.x to 0.5.21. Your SQLite database and LogPasta environment variables are unchanged, but Litestream now writes new backups in the v0.5 LTX format. Litestream 0.5.21 can restore backups made by Litestream 0.3.x, so existing replicas do not need to be recreated.
+LogPasta 0.4.2 upgraded Litestream from 0.3.x to 0.5.21. Your SQLite database and LogPasta environment variables are unchanged, but Litestream now writes new backups in the v0.5 LTX format. Existing replicas do not need to be recreated: when the local database is missing, LogPasta restores your 0.3.x backup.
+
+Upgrade straight to LogPasta 0.4.3 or later. Litestream 0.5 can only read 0.3.x backups from S3 and local files, so for other replica types (Google Cloud Storage, Azure Blob Storage and SFTP) LogPasta 0.4.3 and later restore a 0.3.x backup with a bundled copy of Litestream 0.3.14 when there is no 0.5 backup yet. LogPasta 0.4.2 lacked this and started with an empty database on those replica types, and it failed to start with `gcs://` replica URLs. No 0.4.2 Docker images were published, so this only affects 0.4.2 images you built yourself; see [If you ran LogPasta 0.4.2](#if-you-ran-logpasta-042).
 
 If you use `DB_REPLICA_URL`:
 
@@ -83,8 +85,8 @@ If you use `DB_REPLICA_URL`:
    ```
 
 2. Back up the local `/app/data` directory, and keep the old image (`zeroutin/logpasta:0.4.1`) and existing remote backup objects until you have verified the new backup.
-3. Pull `zeroutin/logpasta:0.4.2` and recreate the container with the same `DB_REPLICA_URL`, `LITESTREAM_*` environment variables, and data volume. Make sure `LITESTREAM_REGION` matches your S3 bucket's region.
-4. Check the container logs. Startup should show `litestream version=v0.5.21`, and new backup files will appear under `ltx/` alongside the existing `generations/` directory in your bucket. If the local database is missing, LogPasta automatically restores the newest available backup, whether it is in the v0.3 or v0.5 format.
+3. Pull `zeroutin/logpasta:0.4.3` and recreate the container with the same `DB_REPLICA_URL`, `LITESTREAM_*` environment variables, and data volume. With S3, make sure `LITESTREAM_REGION` matches your bucket's region.
+4. Check the container logs. Startup should show `litestream version=v0.5.21`, and new backup files will appear under `ltx/` alongside the existing `generations/` directory in your bucket. If the local database is missing, LogPasta restores the newest backup. With S3, that is the newest of the v0.3 and v0.5 backups; with other replica types, it is the newest v0.5 backup, or the newest v0.3 backup if there is no v0.5 backup yet.
 5. Test a restore into a temporary directory before relying on the new backup:
 
    ```bash
@@ -98,7 +100,7 @@ If you use `DB_REPLICA_URL`:
      -e "LITESTREAM_SECRET_ACCESS_KEY=${LITESTREAM_SECRET_ACCESS_KEY}" \
      -e "LITESTREAM_REGION=${LITESTREAM_REGION}" \
      -v /tmp/logpasta-restore:/tmp/restore \
-     zeroutin/logpasta:0.4.2 \
+     zeroutin/logpasta:0.4.3 \
      restore -integrity-check quick -o /tmp/restore/store.db /app/data/store.db
    ```
 
@@ -108,7 +110,23 @@ If you use `DB_REPLICA_URL`:
    sqlite3 /tmp/logpasta-restore/store.db 'SELECT count(*) FROM entries;'
    ```
 
-The old `generations/` backup files are left in place by Litestream 0.5. Once you have verified new backups and a successful restore, you can remove the old files at your convenience. Keep in mind that LogPasta 0.4.1 and earlier cannot read backups created by 0.5.21, so if you need to roll back after the new version has replicated data, restore with 0.4.2 or keep your local `/app/data` volume intact.
+The old `generations/` backup files are left in place by Litestream 0.5. Once you have verified new backups and a successful restore, you can remove the old files at your convenience. Keep in mind that LogPasta 0.4.1 and earlier cannot read backups created by 0.5.21, so if you need to roll back after the new version has replicated data, restore with 0.4.3 or later, or keep your local `/app/data` volume intact.
+
+#### If you ran LogPasta 0.4.2
+
+If you built and ran LogPasta 0.4.2 with a Google Cloud Storage, Azure Blob Storage or SFTP replica, and it started without your existing pastes, they are still in the old `generations/` folder of your replica. LogPasta 0.4.3 won't restore them automatically, because 0.4.2 has already written a v0.5 backup, which LogPasta now prefers. To get a copy of your old pastes, restore them with the bundled Litestream 0.3.14, passing the same credentials you run LogPasta with:
+
+```bash
+mkdir -p /tmp/logpasta-restore
+
+docker run --rm \
+  --entrypoint /app/litestream-legacy \
+  -v /tmp/logpasta-restore:/tmp/restore \
+  zeroutin/logpasta:0.4.3 \
+  restore -o /tmp/restore/store-v0.3.db "${DB_REPLICA_URL}"
+```
+
+For Google Cloud Storage, write the replica URL as `gcs://` here, which is what Litestream 0.3.14 expects.
 
 ### With custom site settings
 
@@ -188,7 +206,7 @@ server {
 
 ## Migrating from LogPaste
 
-LogPasta uses the same database file, flags, and environment variables as LogPaste 0.3.5, so you can switch images without converting your SQLite database. LogPasta 0.4.2 uses Litestream 0.5, which can restore backups made by LogPaste's Litestream 0.3.x and writes new backups in the newer LTX format; see [Upgrading Litestream replication](#upgrading-litestream-replication). Changes you might notice:
+LogPasta uses the same database file, flags, and environment variables as LogPaste 0.3.5, so you can switch images without converting your SQLite database. LogPasta 0.4.2 and later use Litestream 0.5, so new backups are written in the newer LTX format. LogPasta 0.4.3 and later restore backups made by LogPaste's Litestream 0.3.x from every replica type; see [Upgrading Litestream replication](#upgrading-litestream-replication). Changes you might notice:
 
 - The default site title is "LogPasta". Set `-title` to choose your own.
 - HTML in `-title` and `-subtitle` is shown as text. `-footer` still accepts HTML.
@@ -237,9 +255,10 @@ docker build --pull --tag logpasta .
 
 Then use `logpasta` as the image name in the examples above. You can adjust the build with `docker build --build-arg`:
 
-| Build Arg            | Meaning                                                                                                                                                  | Default Value |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| `litestream_version` | Version of [Litestream](https://litestream.io/) to build for data replication. 0.5.x can restore 0.3.x backups but writes new backups in the LTX format. | `v0.5.21`     |
+| Build Arg                   | Meaning                                                                                                                                                         | Default Value |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| `litestream_version`        | Version of [Litestream](https://litestream.io/) to build for data replication. 0.5.x can restore 0.3.x backups but writes new backups in the LTX format.        | `v0.5.21`     |
+| `litestream_legacy_version` | Version of Litestream 0.3.x used only to restore 0.3.x backups from replica types that Litestream 0.5 can't read them from (Google Cloud Storage, Azure, SFTP). | `v0.3.14`     |
 
 ## Deployment
 
