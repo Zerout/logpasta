@@ -25,6 +25,53 @@ LogPasta is a fork of [LogPaste](https://github.com/mtlynch/logpaste) by Michael
 PORT=3001 go run ./cmd/logpasta
 ```
 
+### From release binaries
+
+Every [release](https://github.com/Zerout/logpasta/releases) includes the LogPasta server for Linux on amd64, arm64 and armv7, as a single static binary. From 0.4.3 onwards, each release also has a `SHA256SUMS` file for verifying your download:
+
+```bash
+VERSION=0.4.3
+ARCH=amd64 # or arm64, armv7
+
+curl -fLO "https://github.com/Zerout/logpasta/releases/download/${VERSION}/logpasta-v${VERSION}-linux-${ARCH}.tar.gz"
+curl -fLO "https://github.com/Zerout/logpasta/releases/download/${VERSION}/SHA256SUMS"
+sha256sum --check --ignore-missing SHA256SUMS
+tar -xzf "logpasta-v${VERSION}-linux-${ARCH}.tar.gz"
+
+PORT=3001 ./logpasta
+```
+
+LogPasta stores pastes in `data/store.db`, relative to the directory you start it from, so always start it from the same directory, and back up `data/` or replicate it as described below. The [command-line flags](#command-line-flags) work the same as with Docker, as do `PORT`, `LP_BEHIND_PROXY` and `LP_CLIENT_IP_HEADER`. Before exposing LogPasta to the internet, read [Securing your deployment](#securing-your-deployment).
+
+#### Replicating data without Docker
+
+The binaries don't include [Litestream](https://litestream.io/). To replicate your data the way the Docker image does, [install Litestream 0.5](https://litestream.io/install/), then use the `litestream.yml` from the same release:
+
+```bash
+curl -fLO "https://raw.githubusercontent.com/Zerout/logpasta/${VERSION}/litestream.yml"
+
+export DB_PATH="${PWD}/data/store.db"
+export DB_REPLICA_URL=s3://your-bucket-name/db
+export DB_SYNC_INTERVAL=10s
+export LITESTREAM_ACCESS_KEY_ID=YOUR-ACCESS-ID
+export LITESTREAM_SECRET_ACCESS_KEY=YOUR-SECRET-ACCESS-KEY
+export LITESTREAM_REGION=YOUR-REGION
+
+# If there is no local database, for example on a new machine, restore the
+# newest backup first.
+if [ ! -f "${DB_PATH}" ]; then
+  litestream restore -config litestream.yml -if-replica-exists "${DB_PATH}"
+fi
+
+PORT=3001 litestream replicate -config litestream.yml -exec ./logpasta
+```
+
+Some notes:
+
+- Keep `DB_REPLICA_URL` set in the environment LogPasta starts with: it tells LogPasta that Litestream manages the database's write-ahead log.
+- Stop LogPasta with `Ctrl-C` or `kill` (not `kill -9`), so that Litestream performs a final sync before it exits.
+- Litestream 0.5 can't restore Litestream 0.3.x backups from Google Cloud Storage, Azure Blob Storage or SFTP. To migrate one of those, run the Docker image once as described in [Upgrading Litestream replication](#upgrading-litestream-replication).
+
 ### From Docker
 
 Prebuilt images for amd64, arm64 and armv7 are published for every release on [Docker Hub](https://hub.docker.com/r/zeroutin/logpasta) as `zeroutin/logpasta` and on the GitHub Container Registry as `ghcr.io/zerout/logpasta`. The examples below use Docker Hub; you can swap in the other name.
