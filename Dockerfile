@@ -80,7 +80,6 @@ COPY --from=litestream_builder /go/bin/litestream /app/litestream
 COPY --from=litestream_legacy_builder /go/bin/litestream /app/litestream-legacy
 COPY ./docker-entrypoint /app/docker-entrypoint
 COPY ./litestream.yml /etc/litestream.yml
-COPY ./views /app/views
 
 WORKDIR /app
 

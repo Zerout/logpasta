@@ -20,7 +20,6 @@ func serveHomepage(t *testing.T, sp SiteProperties, method string) *httptest.Res
 }
 
 func TestHomepageEscapesTitleAndSubtitle(t *testing.T) {
-	t.Chdir("..")
 	w := serveHomepage(t, SiteProperties{
 		Title:      `My <b>"Cool"</b> & Co`,
 		Subtitle:   `<script>alert(1)</script>`,
@@ -50,7 +49,6 @@ func TestHomepageEscapesTitleAndSubtitle(t *testing.T) {
 }
 
 func TestHomepageRendersDefaultsUnchanged(t *testing.T) {
-	t.Chdir("..")
 	w := serveHomepage(t, SiteProperties{
 		Title:    "LogPasta",
 		Subtitle: "A minimalist, open-source debug log upload service",
@@ -76,7 +74,6 @@ func TestHomepageRendersDefaultsUnchanged(t *testing.T) {
 }
 
 func TestHomepageRestrictsWhatTheBrowserMayLoad(t *testing.T) {
-	t.Chdir("..")
 	for _, method := range []string{http.MethodGet, http.MethodHead} {
 		t.Run(method, func(t *testing.T) {
 			w := serveHomepage(t, SiteProperties{Title: "LogPasta", ShowDocs: true}, method)
@@ -100,10 +97,15 @@ func TestHomepageRestrictsWhatTheBrowserMayLoad(t *testing.T) {
 	}
 }
 
-func TestHomepageReportsMissingTemplate(t *testing.T) {
+func TestHomepageRendersFromAnyWorkingDirectory(t *testing.T) {
+	// The template is embedded, so the release binaries work without the
+	// source tree next to them.
 	t.Chdir(t.TempDir())
 	w := serveHomepage(t, SiteProperties{Title: "LogPasta"}, http.MethodGet)
-	if got, want := w.Code, http.StatusInternalServerError; got != want {
+	if got, want := w.Code, http.StatusOK; got != want {
 		t.Fatalf("status=%d, want=%d", got, want)
+	}
+	if !strings.Contains(w.Body.String(), "<title>LogPasta</title>") {
+		t.Errorf("homepage is missing its title")
 	}
 }
