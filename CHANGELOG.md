@@ -9,6 +9,11 @@ release notes, and refuses to release a version that has no section here.
 
 ## [Unreleased]
 
+## [0.4.4] - 2026-12-21
+
+The first release whose binaries run on their own. The Docker images are
+unchanged apart from the embedded homepage template.
+
 ### Fixed
 
 - The release binaries now run on their own. The homepage template is
@@ -18,8 +23,8 @@ release notes, and refuses to release a version that has no section here.
 
 - Release archives are gzip-compressed, as their `.tar.gz` names say. Earlier
   archives used the legacy `compress` format, which `tar -xzf` happens to
-  open. The 0.4.3 release failed to package its binaries, so 0.4.3 was
-  published without them.
+  open. The 0.4.3 release failed to package its binaries, so 0.4.3 has no
+  release binaries.
 - CI now checks that the release binaries can be packaged.
 
 ### Added
@@ -28,6 +33,8 @@ release notes, and refuses to release a version that has no section here.
   `SHA256SUMS`, and replicating data with Litestream without Docker.
 
 ## [0.4.3] - 2026-12-21
+
+No release binaries were published for this version; use 0.4.4.
 
 Upgrade straight to this version from 0.4.1 or earlier if you use Litestream
 replication (`DB_REPLICA_URL`). See
@@ -54,8 +61,8 @@ replication (`DB_REPLICA_URL`). See
   dependencies. `govulncheck` reports two advisories without a fix
   (GO-2022-0635, GO-2022-0646) in a package of `aws-sdk-go` v1 that Litestream
   doesn't use.
-- Release binaries come with a `SHA256SUMS` file, and Docker images carry build
-  provenance and an SBOM.
+- Docker images carry build provenance and an SBOM. The release workflow also
+  writes a `SHA256SUMS` file for the binaries, first published with 0.4.4.
 - The release workflow no longer keeps the GitHub token in the checkout, and
   never replaces files already attached to a release.
 
@@ -106,7 +113,8 @@ The first release of LogPasta, a fork of
 [LogPaste](https://github.com/mtlynch/logpaste) 0.3.5 by Michael Lynch. See the
 [release notes](https://github.com/Zerout/logpasta/releases/tag/0.4.0).
 
-[Unreleased]: https://github.com/Zerout/logpasta/compare/0.4.3...HEAD
+[Unreleased]: https://github.com/Zerout/logpasta/compare/0.4.4...HEAD
+[0.4.4]: https://github.com/Zerout/logpasta/compare/0.4.3...0.4.4
 [0.4.3]: https://github.com/Zerout/logpasta/compare/0.4.2...0.4.3
 [0.4.2]: https://github.com/Zerout/logpasta/compare/0.4.1...0.4.2
 [0.4.1]: https://github.com/Zerout/logpasta/compare/0.4.0...0.4.1
