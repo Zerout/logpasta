@@ -1,6 +1,6 @@
 # Deploy LogPaste to Google Cloud Run
 
-> **Note for LogPasta:** this guide was written for the original LogPaste and uses its `mtlynch/logpaste` Docker images. For LogPasta, use `zeroutin/logpasta` (for example `zeroutin/logpasta:0.4.3`) instead. Pricing and free-tier details may be out of date. LogPasta uses `gs://` replica URLs for Google Cloud Storage; `gcs://` URLs from older versions of this guide still work.
+> **Note for LogPasta:** this guide was written for the original LogPaste and uses its `mtlynch/logpaste` Docker images. For LogPasta, use `zeroutin/logpasta` (for example `zeroutin/logpasta:0.4.4`) instead. Pricing and free-tier details may be out of date. LogPasta uses `gs://` replica URLs for Google Cloud Storage; `gcs://` URLs from older versions of this guide still work.
 
 It's possible to run LogPaste as a microservice on Google Cloud Run, Google's platform for launching Docker containers on-demand.
 

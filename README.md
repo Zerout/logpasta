@@ -27,10 +27,10 @@ PORT=3001 go run ./cmd/logpasta
 
 ### From release binaries
 
-Every [release](https://github.com/Zerout/logpasta/releases) includes the LogPasta server for Linux on amd64, arm64 and armv7, as a single static binary. From 0.4.3 onwards, each release also has a `SHA256SUMS` file for verifying your download:
+Releases from 0.4.4 onwards include the LogPasta server for Linux on amd64, arm64 and armv7, as a single static binary, and a `SHA256SUMS` file for verifying your download. (Earlier binaries serve their homepage only when started next to the `views/` directory from the source tree.)
 
 ```bash
-VERSION=0.4.3
+VERSION=0.4.4
 ARCH=amd64 # or arm64, armv7
 
 curl -fLO "https://github.com/Zerout/logpasta/releases/download/${VERSION}/logpasta-v${VERSION}-linux-${ARCH}.tar.gz"
@@ -132,7 +132,7 @@ If you use `DB_REPLICA_URL`:
    ```
 
 2. Back up the local `/app/data` directory, and keep the old image (`zeroutin/logpasta:0.4.1`) and existing remote backup objects until you have verified the new backup.
-3. Pull `zeroutin/logpasta:0.4.3` and recreate the container with the same `DB_REPLICA_URL`, `LITESTREAM_*` environment variables, and data volume. With S3, make sure `LITESTREAM_REGION` matches your bucket's region.
+3. Pull `zeroutin/logpasta:0.4.4` and recreate the container with the same `DB_REPLICA_URL`, `LITESTREAM_*` environment variables, and data volume. With S3, make sure `LITESTREAM_REGION` matches your bucket's region.
 4. Check the container logs. Startup should show `litestream version=v0.5.21`, and new backup files will appear under `ltx/` alongside the existing `generations/` directory in your bucket. If the local database is missing, LogPasta restores the newest backup. With S3, that is the newest of the v0.3 and v0.5 backups; with other replica types, it is the newest v0.5 backup, or the newest v0.3 backup if there is no v0.5 backup yet.
 5. Test a restore into a temporary directory before relying on the new backup:
 
@@ -147,7 +147,7 @@ If you use `DB_REPLICA_URL`:
      -e "LITESTREAM_SECRET_ACCESS_KEY=${LITESTREAM_SECRET_ACCESS_KEY}" \
      -e "LITESTREAM_REGION=${LITESTREAM_REGION}" \
      -v /tmp/logpasta-restore:/tmp/restore \
-     zeroutin/logpasta:0.4.3 \
+     zeroutin/logpasta:0.4.4 \
      restore -integrity-check quick -o /tmp/restore/store.db /app/data/store.db
    ```
 
@@ -169,7 +169,7 @@ mkdir -p /tmp/logpasta-restore
 docker run --rm \
   --entrypoint /app/litestream-legacy \
   -v /tmp/logpasta-restore:/tmp/restore \
-  zeroutin/logpasta:0.4.3 \
+  zeroutin/logpasta:0.4.4 \
   restore -o /tmp/restore/store-v0.3.db "${DB_REPLICA_URL}"
 ```
 
