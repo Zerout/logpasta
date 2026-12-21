@@ -1,7 +1,7 @@
 # Version of Litestream (https://litestream.io) used for database replication.
-# Stay on 0.3.x: Litestream 0.5.x uses a new backup format and can't restore
-# backups made by 0.3.x.
-ARG litestream_version="v0.3.14"
+# Litestream 0.5 can restore existing 0.3.x backups, but writes new backups in
+# the LTX format.
+ARG litestream_version="v0.5.21"
 
 FROM golang:1.27.5 AS backend_builder
 
@@ -26,8 +26,7 @@ FROM scratch AS artifact
 COPY --from=backend_builder /app/bin/logpasta ./
 
 # Build Litestream from its unmodified release source with the same Go
-# toolchain as LogPasta, so the binary gets current Go security fixes. The
-# official Litestream 0.3.x images were built with Go 1.21 or older.
+# toolchain as LogPasta, so the binary gets current Go security fixes.
 FROM golang:1.27.5 AS litestream_builder
 
 ARG litestream_version
