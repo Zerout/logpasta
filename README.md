@@ -44,6 +44,8 @@ docker run \
 
 If you specify settings for an S3 bucket, LogPasta will use [Litestream](https://litestream.io/) to automatically replicate your data to S3.
 
+LogPasta 0.4.2 uses Litestream 0.5. If you are upgrading an existing deployment that sets `DB_REPLICA_URL`, see [Upgrading Litestream replication](#upgrading-litestream-replication).
+
 You can stop the container with `docker stop`, remove it, and start a new one later, and it will restore your data from the S3 bucket and continue as if there was no interruption. Don't use `docker kill` or `docker rm -f`: they skip the final sync, so the newest pastes could be lost.
 
 ```bash
@@ -67,6 +69,46 @@ Some notes:
 
 - Only run one Docker container for each S3 location
   - LogPasta can't sync writes across multiple instances.
+
+### Upgrading Litestream replication
+
+LogPasta 0.4.2 upgrades Litestream from 0.3.x to 0.5.21. Your SQLite database and LogPasta environment variables are unchanged, but Litestream now writes new backups in the v0.5 LTX format. Litestream 0.5.21 can restore backups made by Litestream 0.3.x, so existing replicas do not need to be recreated.
+
+If you use `DB_REPLICA_URL`:
+
+1. Stop the old container gracefully so Litestream performs its final sync:
+
+   ```bash
+   docker stop logpasta
+   ```
+
+2. Back up the local `/app/data` directory, and keep the old image (`zeroutin/logpasta:0.4.1`) and existing remote backup objects until you have verified the new backup.
+3. Pull `zeroutin/logpasta:0.4.2` and recreate the container with the same `DB_REPLICA_URL`, `LITESTREAM_*` environment variables, and data volume. Make sure `LITESTREAM_REGION` matches your S3 bucket's region.
+4. Check the container logs. Startup should show `litestream version=v0.5.21`, and new backup files will appear under `ltx/` alongside the existing `generations/` directory in your bucket. If the local database is missing, LogPasta automatically restores the newest available backup, whether it is in the v0.3 or v0.5 format.
+5. Test a restore into a temporary directory before relying on the new backup:
+
+   ```bash
+   mkdir -p /tmp/logpasta-restore
+
+   docker run --rm \
+     --entrypoint /app/litestream \
+     -e "DB_PATH=/app/data/store.db" \
+     -e "DB_REPLICA_URL=${DB_REPLICA_URL}" \
+     -e "LITESTREAM_ACCESS_KEY_ID=${LITESTREAM_ACCESS_KEY_ID}" \
+     -e "LITESTREAM_SECRET_ACCESS_KEY=${LITESTREAM_SECRET_ACCESS_KEY}" \
+     -e "LITESTREAM_REGION=${LITESTREAM_REGION}" \
+     -v /tmp/logpasta-restore:/tmp/restore \
+     zeroutin/logpasta:0.4.2 \
+     restore -integrity-check quick -o /tmp/restore/store.db /app/data/store.db
+   ```
+
+   The restore should exit successfully. If you have `sqlite3` installed, you can inspect the restored copy:
+
+   ```bash
+   sqlite3 /tmp/logpasta-restore/store.db 'SELECT count(*) FROM entries;'
+   ```
+
+The old `generations/` backup files are left in place by Litestream 0.5. Once you have verified new backups and a successful restore, you can remove the old files at your convenience. Keep in mind that LogPasta 0.4.1 and earlier cannot read backups created by 0.5.21, so if you need to roll back after the new version has replicated data, restore with 0.4.2 or keep your local `/app/data` volume intact.
 
 ### With custom site settings
 
@@ -146,7 +188,7 @@ server {
 
 ## Migrating from LogPaste
 
-LogPasta uses the same database file, Litestream backup format, flags, and environment variables as LogPaste 0.3.5, so you can switch images without converting anything. Changes you might notice:
+LogPasta uses the same database file, flags, and environment variables as LogPaste 0.3.5, so you can switch images without converting your SQLite database. LogPasta 0.4.2 uses Litestream 0.5, which can restore backups made by LogPaste's Litestream 0.3.x and writes new backups in the newer LTX format; see [Upgrading Litestream replication](#upgrading-litestream-replication). Changes you might notice:
 
 - The default site title is "LogPasta". Set `-title` to choose your own.
 - HTML in `-title` and `-subtitle` is shown as text. `-footer` still accepts HTML.
@@ -195,9 +237,9 @@ docker build --pull --tag logpasta .
 
 Then use `logpasta` as the image name in the examples above. You can adjust the build with `docker build --build-arg`:
 
-| Build Arg            | Meaning                                                                                                                                | Default Value |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| `litestream_version` | Version of [Litestream](https://litestream.io/) to build for data replication. Keep it on `v0.3.x`: 0.5.x can't restore 0.3.x backups. | `v0.3.14`     |
+| Build Arg            | Meaning                                                                                                                                                  | Default Value |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| `litestream_version` | Version of [Litestream](https://litestream.io/) to build for data replication. 0.5.x can restore 0.3.x backups but writes new backups in the LTX format. | `v0.5.21`     |
 
 ## Deployment
 
