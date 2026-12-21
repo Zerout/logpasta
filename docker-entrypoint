@@ -41,6 +41,43 @@ redact_url_credentials() {
   echo "${scheme}${authority}${path}"
 }
 
+# Print the scheme of a replica URL, such as "s3" or "sftp". Litestream treats
+# a replica without a scheme as a local file path.
+replica_url_scheme() {
+  local url="$1"
+  if [[ "${url}" == *://* ]]; then
+    echo "${url%%://*}"
+  else
+    echo "file"
+  fi
+}
+
+# Litestream 0.5 restores 0.3.x backups itself, but only from S3 and local
+# files. For other replica types, restore a 0.3.x backup with the bundled
+# Litestream 0.3.x. Without this, LogPasta would start with an empty database
+# when the replica only holds 0.3.x backups. Fails if the restore fails, so
+# that LogPasta never starts empty because of a temporary error.
+restore_legacy_backup() {
+  local scheme
+  scheme="$(replica_url_scheme "${DB_REPLICA_URL}")"
+  case "${scheme}" in
+    s3|file)
+      return
+      ;;
+  esac
+
+  echo "No Litestream 0.5 backup found, checking for a Litestream 0.3.x backup"
+  # Litestream 0.3.x calls Google Cloud Storage "gcs" instead of "gs".
+  local legacy_url="${DB_REPLICA_URL}"
+  if [[ "${scheme}" == 'gs' ]]; then
+    legacy_url="gcs://${DB_REPLICA_URL#gs://}"
+  fi
+  /app/litestream-legacy restore -if-replica-exists -o "${DB_PATH}" "${legacy_url}"
+  if [[ -f "${DB_PATH}" ]]; then
+    echo "Restored a Litestream 0.3.x backup. New backups use the Litestream 0.5 format."
+  fi
+}
+
 # Echo commands to stdout.
 set -x
 
@@ -56,6 +93,12 @@ if [[ "${IS_LITESTREAM_ENABLED}" == 'true' ]]; then
 
   # Stop echoing commands while handling the URL, as it may contain secrets.
   { set +x; } 2>/dev/null
+  # Litestream 0.3.x used gcs:// for Google Cloud Storage, Litestream 0.5
+  # only accepts gs://. Accept both, so existing deployments keep working.
+  if [[ "${DB_REPLICA_URL}" == gcs://* ]]; then
+    DB_REPLICA_URL="gs://${DB_REPLICA_URL#gcs://}"
+  fi
+  export DB_REPLICA_URL
   echo "DB_REPLICA_URL=$(redact_url_credentials "${DB_REPLICA_URL}")"
   set -x
 
@@ -69,6 +112,12 @@ if [[ "${IS_LITESTREAM_ENABLED}" == 'true' ]]; then
     echo "No existing database found"
     # Restore database from remote storage.
     /app/litestream restore -if-replica-exists "${DB_PATH}"
+    if [[ ! -f "${DB_PATH}" ]]; then
+      # Don't echo the replica URL, as it may contain secrets.
+      { set +x; } 2>/dev/null
+      restore_legacy_backup
+      set -x
+    fi
   fi
 
   # Let Litestream start LogPasta as a child process. exec replaces this shell
