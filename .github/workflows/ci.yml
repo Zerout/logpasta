@@ -65,6 +65,19 @@ jobs:
           go-version: "1.27.5"
       - name: Compile production backend
         run: ./dev-scripts/build-backend
+      - name: Check that release binaries can be packaged
+        # Runs the same packaging script as release.yml, so a broken script
+        # fails here rather than in the middle of a release.
+        run: |
+          mkdir -p bin/linux_amd64
+          cp bin/logpasta bin/linux_amd64/logpasta
+          ./dev-scripts/package-binaries 0.0.0
+          archive=dist/logpasta-v0.0.0-linux-amd64.tar.gz
+          if [[ "$(head -c 2 "${archive}" | od -An -tx1 | tr -d ' \n')" != "1f8b" ]]; then
+            echo "::error::${archive} is not gzip-compressed."
+            exit 1
+          fi
+          tar --list --gzip --file "${archive}" | grep -qx logpasta
       - name: Compile dev backend
         run: ./dev-scripts/build-backend dev
 
