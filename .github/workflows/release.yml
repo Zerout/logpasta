@@ -1,8 +1,9 @@
 name: Release
 
 # Runs when a version tag such as 1.2.3 is pushed. It first runs the full CI
-# suite, then uploads release binaries to GitHub and publishes multi-arch
-# images to Docker Hub and the GitHub Container Registry.
+# suite and checks the release, then uploads release binaries with checksums to
+# GitHub and publishes multi-arch images to Docker Hub and the GitHub Container
+# Registry. The release notes come from this version's section of CHANGELOG.md.
 on:
   push:
     tags:
@@ -19,13 +20,47 @@ jobs:
   checks:
     uses: ./.github/workflows/ci.yml
 
+  check-release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check that CHANGELOG.md has an entry for this version
+        run: |
+          if ! grep -q "^## \[${GITHUB_REF_NAME}\]" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no '## [${GITHUB_REF_NAME}]' section."
+            exit 1
+          fi
+      # TEMPORARY: delete this step together with the last trace of Litestream
+      # 0.3.x, in the same pull request (see litestream-legacy/README.md).
+      - name: Check that Litestream 0.3.x is gone from 0.5.0 onwards
+        run: |
+          if [[ "$(printf '%s\n' 0.5.0 "${GITHUB_REF_NAME}" | sort -V | head -n1)" != "0.5.0" ]]; then
+            exit 0
+          fi
+          leftovers="$(
+            {
+              git ls-files 'litestream-legacy/*'
+              git grep -l -e litestream-legacy -e litestream_legacy -e 'Litestream 0\.3\.14' \
+                -- ':!CHANGELOG.md' ':!.github/workflows/release.yml' || true
+            } | sort -u
+          )"
+          if [[ -n "${leftovers}" ]]; then
+            echo "::error::LogPasta ${GITHUB_REF_NAME} must not ship Litestream 0.3.x. Remove the litestream-legacy directory, the litestream_legacy_builder stage and /app/litestream-legacy from the Dockerfile, and restore_legacy_backup from docker-entrypoint (keep a check that stops startup instead of starting with an empty database), update the README, and then delete this step. Files still mentioning it:"
+            echo "${leftovers}"
+            exit 1
+          fi
+
   publish-binaries:
-    needs: checks
+    needs: [checks, check-release]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Build binaries
@@ -35,12 +70,20 @@ jobs:
             --target=artifact \
             --output "type=local,dest=${PWD}/bin/" \
             .
-      - name: Install compress utility
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes ncompress
       - name: Package binaries for distribution
         run: ./dev-scripts/package-binaries "${GITHUB_REF_NAME}"
+      - name: Write checksums
+        working-directory: dist
+        run: sha256sum -- *.tar.gz > SHA256SUMS
+      - name: Extract release notes from CHANGELOG.md
+        run: |
+          awk -v version="${GITHUB_REF_NAME}" '
+            $0 ~ "^## \\[" version "\\]" { found = 1; next }
+            found && /^## \[/ { exit }
+            found && /^\[[^]]+\]: / { exit }
+            found { print }
+          ' CHANGELOG.md > release-notes.md
+          test -s release-notes.md
       - name: Upload binaries to GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -48,21 +91,25 @@ jobs:
           if ! gh release view "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
             gh release create "${GITHUB_REF_NAME}" \
               --repo "${GITHUB_REPOSITORY}" \
+              --verify-tag \
               --title "LogPasta ${GITHUB_REF_NAME}" \
-              --generate-notes
+              --notes-file release-notes.md
           fi
+          # No --clobber: published files are never silently replaced. If a
+          # re-run has to replace them, delete them from the release first.
           gh release upload "${GITHUB_REF_NAME}" ./dist/* \
-            --repo "${GITHUB_REPOSITORY}" \
-            --clobber
+            --repo "${GITHUB_REPOSITORY}"
 
   publish-docker:
-    needs: checks
+    needs: [checks, check-release]
     runs-on: ubuntu-24.04
     permissions:
       contents: read
       packages: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Choose the image names
         env:
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
@@ -88,6 +135,9 @@ jobs:
           context: .
           platforms: linux/amd64,linux/arm64,linux/arm/v7
           push: true
+          # Attach build provenance and an SBOM to the images.
+          provenance: mode=max
+          sbom: true
           tags: |
             ${{ env.DOCKERHUB_IMAGE }}:${{ github.ref_name }}
             ${{ env.DOCKERHUB_IMAGE }}:latest
