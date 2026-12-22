@@ -1,10 +1,12 @@
 package sqlite
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"fmt"
 	"io/fs"
+	"log"
 	"os"
 	"path/filepath"
 	"strings"
@@ -137,6 +139,30 @@ func TestReadOnlyDatabaseIsNoticed(t *testing.T) {
 	}
 }
 
+func TestStartupWarnsAboutReadOnlyDatabase(t *testing.T) {
+	if os.Getuid() == 0 {
+		t.Skip("root can write to read-only files")
+	}
+	path := filepath.Join(t.TempDir(), "store.db")
+	if err := New(path).Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(path, 0o400); err != nil {
+		t.Fatal(err)
+	}
+
+	var out bytes.Buffer
+	previous := log.Writer()
+	log.SetOutput(&out)
+	defer log.SetOutput(previous)
+	s := New(path)
+	defer s.Close()
+
+	if want := "WARNING: every upload will fail"; !strings.Contains(out.String(), want) {
+		t.Errorf("log %q does not contain %q", out.String(), want)
+	}
+}
+
 func TestErrorsExplainMissingAccess(t *testing.T) {
 	const hint = "needs write access to data/store.db"
 	for _, tt := range []struct {
@@ -152,7 +178,7 @@ func TestErrorsExplainMissingAccess(t *testing.T) {
 		{description: "file isn't a database", err: sqlite3.Error{Code: sqlite3.ErrNotADB}},
 	} {
 		t.Run(tt.description, func(t *testing.T) {
-			got := explainAccessError("data/store.db", tt.err)
+			got := explainAccessError(tt.err, "data/store.db")
 			if !strings.Contains(got, tt.err.Error()) {
 				t.Errorf("%q does not contain the error %q", got, tt.err)
 			}

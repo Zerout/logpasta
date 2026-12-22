@@ -49,10 +49,10 @@ PRAGMA wal_autocheckpoint = 0;`
 
 	// Unlike the settings above, SQLite stores this one in the database file.
 	if _, err := ctx.Exec("PRAGMA journal_mode = WAL;"); err != nil {
-		log.Fatalf("failed to open the database: %s", explainAccessError(path, err))
+		log.Fatalf("failed to open the database: %s", explainAccessError(err, path+" and everything in its folder"))
 	}
 	if err := tryWriting(ctx); isAccessError(err) {
-		log.Printf("WARNING: every upload will fail: %s", explainAccessError(path, err))
+		log.Printf("WARNING: every upload will fail: %s", explainAccessError(err, path+" and everything in its folder"))
 	}
 
 	if !opts.ExternalCheckpoints {
@@ -100,7 +100,7 @@ func ensureDirExists(dir string) {
 	if _, err := os.Stat(dir); os.IsNotExist(err) {
 		// Pastes are private data: only the server's user may read them.
 		if err := os.Mkdir(dir, 0o700); err != nil {
-			log.Fatalf("failed to create the data folder: %s", explainAccessError(dir, err))
+			log.Fatalf("failed to create the data folder: %s", explainAccessError(err, "the folder that it belongs in"))
 		}
 	}
 }
@@ -151,10 +151,10 @@ func isAccessError(err error) bool {
 }
 
 // explainAccessError returns the error's message. If the reason is missing
-// access, it adds who needs access to what.
-func explainAccessError(path string, err error) string {
+// access, it adds which user needs access to the given files.
+func explainAccessError(err error, files string) string {
 	if !isAccessError(err) {
 		return err.Error()
 	}
-	return fmt.Sprintf("%v. User ID %d needs write access to %s and everything in its folder", err, os.Getuid(), path)
+	return fmt.Sprintf("%v. User ID %d needs write access to %s", err, os.Getuid(), files)
 }
