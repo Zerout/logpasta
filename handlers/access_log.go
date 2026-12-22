@@ -6,9 +6,15 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"regexp"
 
 	gorilla "github.com/mtlynch/gorilla-handlers"
 )
+
+// pasteLink matches the path of a link to a paste. IDs have 16 characters, or 8
+// in earlier versions. The path may continue after the ID, because a period that
+// someone copied along with a link doesn't make it any less secret.
+var pasteLink = regexp.MustCompile(`^/([0-9A-Za-z]{16}|[0-9A-Za-z]{8})(?:[^0-9A-Za-z]|$)`)
 
 // AccessLogHandler logs every request to out in Apache Common Log Format, with
 // two differences from the library's own handler for that format:
@@ -17,8 +23,7 @@ import (
 // the name from the request unescaped, so clients could write fake log lines.
 //
 // Links to pastes are shortened, because anyone who knows one can read the
-// paste. Links to pastes that don't exist are logged in full, so that attempts
-// to guess links stay visible.
+// paste.
 func AccessLogHandler(out io.Writer, next http.Handler) http.Handler {
 	return gorilla.CustomLoggingHandler(out, next, writeAccessLogLine)
 }
@@ -30,8 +35,9 @@ func writeAccessLogLine(out io.Writer, p gorilla.LogFormatterParams) {
 	}
 
 	uri := p.Request.RequestURI
-	if id := p.Request.PathValue("id"); id != "" && p.StatusCode != http.StatusNotFound {
-		uri = "/" + shortenEntryId(id)
+	if match := pasteLink.FindStringSubmatch(p.URL.Path); match != nil {
+		id := match[1]
+		uri = "/" + shortenEntryId(id) + p.URL.Path[len("/")+len(id):]
 	}
 
 	// %q escapes line breaks and other control characters.

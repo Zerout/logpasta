@@ -57,6 +57,8 @@ func main() {
 	h := handlers.AccessLogHandler(os.Stdout, server.Router())
 	if behindProxy {
 		h = handlers.ProxyIPHeadersHandler(h, clientIPHeader)
+	} else {
+		h = handlers.WarnAboutProxy(h)
 	}
 	http.Handle("/", h)
 

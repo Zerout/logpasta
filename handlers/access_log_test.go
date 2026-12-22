@@ -67,8 +67,32 @@ func TestAccessLog(t *testing.T) {
 		{
 			description: "missing paste",
 			method:      http.MethodGet,
-			uri:         "/wp-login.php",
-			want:        `"GET /wp-login.php HTTP/1.1" 404 `,
+			uri:         "/ABCDEFGHIJKLMNOP",
+			want:        `"GET /ABCD*** HTTP/1.1" 404 `,
+		},
+		{
+			description: "paste link with a period that someone copied along",
+			method:      http.MethodGet,
+			uri:         "/abcdefghijklmnop.",
+			want:        `"GET /abcd***. HTTP/1.1" 404 `,
+		},
+		{
+			description: "paste link with more path segments",
+			method:      http.MethodGet,
+			uri:         "/12345678/extra",
+			want:        `"GET /12***/extra HTTP/1.1" 404 `,
+		},
+		{
+			description: "paste link with the wrong method",
+			method:      http.MethodPost,
+			uri:         "/abcdefghijklmnop",
+			want:        `"POST /abcd*** HTTP/1.1" 405 `,
+		},
+		{
+			description: "path that can't be a paste link",
+			method:      http.MethodGet,
+			uri:         "/wp-login.php?user=admin",
+			want:        `"GET /wp-login.php?user=admin HTTP/1.1" 404 `,
 		},
 		{
 			description: "username with a line break",
@@ -78,10 +102,10 @@ func TestAccessLog(t *testing.T) {
 			want:        `"GET / HTTP/1.1" 200 `,
 		},
 		{
-			description: "path with a line break",
+			description: "paste link with a line break",
 			method:      http.MethodGet,
-			uri:         "/fake%0Aline",
-			want:        `"GET /fake%0Aline HTTP/1.1" 404 `,
+			uri:         "/12345678%0Afake%1B",
+			want:        `"GET /12***\nfake\x1b HTTP/1.1" 404 `,
 		},
 	} {
 		t.Run(tt.description, func(t *testing.T) {

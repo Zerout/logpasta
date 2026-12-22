@@ -1,10 +1,12 @@
 package handlers
 
 import (
+	"log"
 	"net/http"
 	"net/netip"
 	"os"
 	"strings"
+	"sync"
 )
 
 // BehindProxy reports whether the LP_BEHIND_PROXY environment variable says that
@@ -19,6 +21,25 @@ func BehindProxy() bool {
 		return false
 	}
 	return true
+}
+
+// WarnAboutProxy logs a warning when the first request comes through a reverse
+// proxy. It is for servers that aren't supposed to be behind one: they see only
+// the proxy's address, and so treat all visitors as a single client.
+func WarnAboutProxy(next http.Handler) http.Handler {
+	var once sync.Once
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		for _, header := range []string{"X-Forwarded-For", "X-Real-IP", "Forwarded"} {
+			if r.Header.Get(header) == "" {
+				continue
+			}
+			once.Do(func() {
+				log.Printf("WARNING: LogPasta seems to be behind a reverse proxy, because a request has the header %s. "+
+					"Set LP_BEHIND_PROXY=y, or the log and the upload limit can't tell visitors apart", header)
+			})
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // ProxyIPHeadersHandler replaces each request's RemoteAddr with the client IP
