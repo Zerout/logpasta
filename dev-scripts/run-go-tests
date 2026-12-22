@@ -36,6 +36,11 @@ SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )"
 readonly SCRIPT_DIR
 cd "${SCRIPT_DIR}/.."
 
+# Build the tools below with the project's Go version as well. If an older
+# version is installed, they couldn't read the project's code otherwise.
+GOTOOLCHAIN="$(go env GOVERSION)"
+export GOTOOLCHAIN
+
 go test "${go_test_flags[@]}" ./...
 if [[ -n "$full_test" ]]; then
   go tool cover -html "${COVERAGE_FILE_RAW}" -o "${COVERAGE_FILE_HTML}"
