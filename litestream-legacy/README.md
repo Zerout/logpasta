@@ -31,7 +31,8 @@ go get golang.org/x/net@latest golang.org/x/crypto@latest \
   golang.org/x/text@latest golang.org/x/oauth2@latest \
   google.golang.org/grpc@latest google.golang.org/protobuf@latest \
   google.golang.org/api@latest cloud.google.com/go/storage@latest \
-  github.com/pkg/sftp@latest filippo.io/age@latest
+  github.com/pkg/sftp@latest filippo.io/age@latest \
+  github.com/mattn/go-sqlite3@latest
 go mod tidy
 go test ./...
 # Copy go.mod and go.sum back into this directory.

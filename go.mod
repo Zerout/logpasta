@@ -6,7 +6,7 @@ toolchain go1.27.5
 
 require (
 	codefloe.com/mtlynch/go-evolutionary-migrate/v2 v2.0.1
-	github.com/mattn/go-sqlite3 v1.14.22
+	github.com/mattn/go-sqlite3 v1.14.55
 	github.com/mtlynch/gorilla-handlers v1.5.2
 	golang.org/x/time v0.0.0-20210220033141-f8bda1e9f3ba
 )

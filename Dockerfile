@@ -18,12 +18,18 @@ COPY ./handlers /app/handlers
 COPY ./limit /app/limit
 COPY ./random /app/random
 COPY ./store /app/store
+COPY ./LICENSE /app/LICENSE
 
-RUN TARGETPLATFORM="${TARGETPLATFORM}" ./dev-scripts/build-backend "prod"
+RUN TARGETPLATFORM="${TARGETPLATFORM}" ./dev-scripts/build-backend "prod" && \
+    ./dev-scripts/collect-licenses \
+      bin/logpasta \
+      bin/THIRD_PARTY_LICENSES.txt \
+      handlers/static/third-party/prism/LICENSE
 
 FROM scratch AS artifact
 # hadolint ignore=DL3045
-COPY --from=backend_builder /app/bin/logpasta ./
+COPY --from=backend_builder \
+  /app/bin/logpasta /app/LICENSE /app/bin/THIRD_PARTY_LICENSES.txt ./
 
 # Build Litestream from its unmodified release source with the same Go
 # toolchain as LogPasta, so the binary gets current Go security fixes.
@@ -38,6 +44,12 @@ RUN CGO_ENABLED=1 go install \
       -tags osusergo,netgo,sqlite_omit_load_extension \
       -ldflags "-s -w -X 'main.Version=${litestream_version}' -extldflags '-static'" \
       "github.com/benbjohnson/litestream/cmd/litestream@${litestream_version}"
+
+COPY ./dev-scripts/collect-licenses /usr/local/bin/
+RUN mkdir /licenses && \
+    collect-licenses /go/bin/litestream /licenses/THIRD_PARTY_LICENSES.txt && \
+    cp "$(go list -m -f '{{.Dir}}' "github.com/benbjohnson/litestream@${litestream_version}")/LICENSE" \
+      /licenses/
 
 # TEMPORARY: remove this stage, /app/litestream-legacy and the
 # litestream-legacy directory before LogPasta 0.5.0 (see
@@ -66,6 +78,11 @@ RUN CGO_ENABLED=1 go build \
       -o /go/bin/litestream \
       ./cmd/litestream
 
+COPY ./dev-scripts/collect-licenses /usr/local/bin/
+RUN mkdir /licenses && \
+    collect-licenses /go/bin/litestream /licenses/THIRD_PARTY_LICENSES.txt && \
+    cp LICENSE /licenses/
+
 FROM alpine:3.25
 
 # Upgrade first so the image picks up security fixes released after the
@@ -76,8 +93,13 @@ RUN apk upgrade --no-cache && \
 
 COPY --from=backend_builder /app/bin/logpasta /app/logpasta
 COPY --from=litestream_builder /go/bin/litestream /app/litestream
+# The licenses of these programs require that their texts accompany them.
+COPY --from=backend_builder \
+  /app/LICENSE /app/bin/THIRD_PARTY_LICENSES.txt /app/licenses/logpasta/
+COPY --from=litestream_builder /licenses /app/licenses/litestream
 # TEMPORARY: remove before LogPasta 0.5.0 (see litestream-legacy/README.md).
 COPY --from=litestream_legacy_builder /go/bin/litestream /app/litestream-legacy
+COPY --from=litestream_legacy_builder /licenses /app/licenses/litestream-legacy
 COPY ./docker-entrypoint /app/docker-entrypoint
 COPY ./litestream.yml /etc/litestream.yml
 

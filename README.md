@@ -27,7 +27,7 @@ PORT=3001 go run ./cmd/logpasta
 
 ### From release binaries
 
-Releases from 0.4.4 onwards include the LogPasta server for Linux on amd64, arm64 and armv7, as a single static binary, and a `SHA256SUMS` file for verifying your download. (Earlier binaries serve their homepage only when started next to the `views/` directory from the source tree.)
+Releases from 0.4.4 onwards include the LogPasta server for Linux on amd64, arm64 and armv7, as a single static binary, and a `SHA256SUMS` file for verifying your download. (Earlier binaries serve their homepage only when started next to the `views/` directory from the source tree.) The archives also contain the license texts of LogPasta and of the code it includes. In the Docker image, you'll find those in `/app/licenses`.
 
 ```bash
 VERSION=0.4.4
@@ -423,13 +423,10 @@ Then use `logpasta` as the image name in the examples above. You can adjust the 
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
 | `litestream_version` | Version of [Litestream](https://litestream.io/) to build for data replication. 0.5.x can restore 0.3.x backups but writes new backups in the LTX format. | `v0.5.21`     |
 
-## Deployment
-
-LogPasta is easy to deploy to cloud services. Here are some places it works well:
-
-- [Heroku](docs/deployment/heroku.md)
-- [Google Cloud Run](docs/deployment/cloud-run.md)
-
 ## Further reading
 
 - ["How Litestream Eliminated My Database Server for $0.03/month"](https://mtlynch.io/litestream/): Explains the motivation behind the original LogPaste
+
+## Contributing
+
+Bug reports and pull requests are welcome; see [how to contribute](CONTRIBUTING.md). Please [report security problems privately](SECURITY.md).

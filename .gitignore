@@ -1,18 +1,21 @@
 client-secret.json
 data/
 node_modules
-.direnv/
 e2e-results/
 playwright-report/
 
 # .env files contain secrets, so they should never be checked in to source
 # control.
+.env
 .env.*
 # .env.example is an exception as it only contains dummy secrets.
 !.env.example
 
 # Compiled binaries
 bin/
+
+# Test coverage reports
+.coverage.*
 
 # Folders for sharing data with AI agents.
 /reference

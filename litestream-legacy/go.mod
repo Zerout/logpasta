@@ -8,7 +8,7 @@ require (
 	github.com/Azure/azure-storage-blob-go v0.15.0
 	github.com/aws/aws-sdk-go v1.44.318
 	github.com/mattn/go-shellwords v1.0.12
-	github.com/mattn/go-sqlite3 v1.14.17
+	github.com/mattn/go-sqlite3 v1.14.55
 	github.com/pierrec/lz4/v4 v4.1.18
 	github.com/pkg/sftp v1.13.13
 	github.com/prometheus/client_golang v1.16.0
