@@ -1,6 +1,10 @@
 package main
 
 import (
+	"bytes"
+	"log"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 )
@@ -68,6 +72,41 @@ func TestOptionWarnings(t *testing.T) {
 				if !strings.Contains(got[i], want) {
 					t.Errorf("warning %q does not contain %q", got[i], want)
 				}
+			}
+		})
+	}
+}
+
+func TestHandlerUsesTheRightClientIP(t *testing.T) {
+	const (
+		connection = "192.0.2.1" // httptest's default.
+		header     = "198.51.100.7"
+	)
+	for _, tt := range []struct {
+		description string
+		behindProxy bool
+		clientIP    string
+		warningWant bool
+	}{
+		{description: "without a proxy", behindProxy: false, clientIP: connection, warningWant: true},
+		{description: "behind a proxy", behindProxy: true, clientIP: header, warningWant: false},
+	} {
+		t.Run(tt.description, func(t *testing.T) {
+			var accessLog, errorLog bytes.Buffer
+			previous := log.Writer()
+			log.SetOutput(&errorLog)
+			defer log.SetOutput(previous)
+
+			h := newHandler(&accessLog, http.NotFoundHandler(), tt.behindProxy, "")
+			r := httptest.NewRequest(http.MethodGet, "/", nil)
+			r.Header.Set("X-Forwarded-For", header)
+			h.ServeHTTP(httptest.NewRecorder(), r)
+
+			if got := accessLog.String(); !strings.HasPrefix(got, tt.clientIP+" ") {
+				t.Errorf("access log %q does not start with %s", got, tt.clientIP)
+			}
+			if got := strings.Contains(errorLog.String(), "WARNING"); got != tt.warningWant {
+				t.Errorf("warned about a proxy: %v, want %v", got, tt.warningWant)
 			}
 		})
 	}

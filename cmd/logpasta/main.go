@@ -4,6 +4,7 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"os"
@@ -54,13 +55,7 @@ func main() {
 		// Litestream checkpoints the database itself.
 		ExternalCheckpoints: os.Getenv("DB_REPLICA_URL") != "",
 	})
-	h := handlers.AccessLogHandler(os.Stdout, server.Router())
-	if behindProxy {
-		h = handlers.ProxyIPHeadersHandler(h, clientIPHeader)
-	} else {
-		h = handlers.WarnAboutProxy(h)
-	}
-	http.Handle("/", h)
+	http.Handle("/", newHandler(os.Stdout, server.Router(), behindProxy, clientIPHeader))
 
 	port := os.Getenv("PORT")
 	if port == "" {
@@ -94,6 +89,16 @@ func main() {
 	if err := server.Close(); err != nil {
 		log.Printf("failed to close datastore: %v", err)
 	}
+}
+
+// newHandler adds an access log to the server's routes. Behind a proxy, the log
+// and the upload limit use the client IPs that the proxy reports.
+func newHandler(accessLog io.Writer, routes http.Handler, behindProxy bool, clientIPHeader string) http.Handler {
+	h := handlers.AccessLogHandler(accessLog, routes)
+	if behindProxy {
+		return handlers.ProxyIPHeadersHandler(h, clientIPHeader)
+	}
+	return handlers.WarnAboutProxy(h)
 }
 
 // newHTTPServer creates a server that serves http.DefaultServeMux with

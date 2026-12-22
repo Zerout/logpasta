@@ -193,7 +193,6 @@ func TestWarnAboutProxy(t *testing.T) {
 		{description: "direct requests", header: "User-Agent", warningsWant: 0},
 		{description: "proxy with X-Forwarded-For", header: "X-Forwarded-For", warningsWant: 1},
 		{description: "proxy with X-Real-IP", header: "X-Real-IP", warningsWant: 1},
-		{description: "proxy with Forwarded", header: "Forwarded", warningsWant: 1},
 	} {
 		t.Run(tt.description, func(t *testing.T) {
 			var out bytes.Buffer

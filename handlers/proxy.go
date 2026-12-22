@@ -23,19 +23,23 @@ func BehindProxy() bool {
 	return true
 }
 
-// WarnAboutProxy logs a warning when the first request comes through a reverse
-// proxy. It is for servers that aren't supposed to be behind one: they see only
-// the proxy's address, and so treat all visitors as a single client.
+// WarnAboutProxy logs a warning when the first request seems to come through a
+// reverse proxy. It is for servers that aren't supposed to be behind one: they
+// would see only the proxy's address, and treat all visitors as a single client.
+//
+// Visitors can send the same headers without a proxy, so the warning must not
+// lead operators to trust them blindly.
 func WarnAboutProxy(next http.Handler) http.Handler {
 	var once sync.Once
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		for _, header := range []string{"X-Forwarded-For", "X-Real-IP", "Forwarded"} {
+		for _, header := range []string{"X-Forwarded-For", "X-Real-IP"} {
 			if r.Header.Get(header) == "" {
 				continue
 			}
 			once.Do(func() {
-				log.Printf("WARNING: LogPasta seems to be behind a reverse proxy, because a request has the header %s. "+
-					"Set LP_BEHIND_PROXY=y, or the log and the upload limit can't tell visitors apart", header)
+				log.Printf("WARNING: a request has the header %s, which reverse proxies add. "+
+					"If visitors can reach LogPasta only through your proxy, set LP_BEHIND_PROXY=y, or the log and the upload limit can't tell them apart. "+
+					"If you don't use a proxy, ignore this warning: a visitor sent the header, and LP_BEHIND_PROXY=y would let visitors fake their address", header)
 			})
 		}
 		next.ServeHTTP(w, r)
