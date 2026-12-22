@@ -3,8 +3,23 @@ package handlers
 import (
 	"net/http"
 	"net/netip"
+	"os"
 	"strings"
 )
+
+// BehindProxy reports whether the LP_BEHIND_PROXY environment variable says that
+// clients can reach the server only through a reverse proxy.
+//
+// Values that say no, such as "false", count as not set. Trusting a proxy's
+// headers when there is no proxy lets clients forge their IP address, and so
+// evade the upload limit.
+func BehindProxy() bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("LP_BEHIND_PROXY"))) {
+	case "", "0", "f", "false", "n", "no", "off":
+		return false
+	}
+	return true
+}
 
 // ProxyIPHeadersHandler replaces each request's RemoteAddr with the client IP
 // reported by a reverse proxy. Only use it when the server is reachable solely

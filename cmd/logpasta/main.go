@@ -11,8 +11,6 @@ import (
 	"syscall"
 	"time"
 
-	gorilla "github.com/mtlynch/gorilla-handlers"
-
 	"github.com/Zerout/logpasta/handlers"
 	"github.com/Zerout/logpasta/store/sqlite"
 )
@@ -37,9 +35,14 @@ func main() {
 	maxPasteMiB := flag.Int64("maxsize", 2, "max file size as MiB")
 
 	flag.Parse()
+	for _, warning := range optionWarnings(flag.Args(), *perMinuteLimit, *maxPasteMiB) {
+		log.Printf("WARNING: %s", warning)
+	}
+	behindProxy := handlers.BehindProxy()
+	clientIPHeader := os.Getenv("LP_CLIENT_IP_HEADER")
+	log.Print(settingsSummary(*perMinuteLimit, *maxPasteMiB, behindProxy, clientIPHeader))
 
-	const charactersPerMiB = 1024 * 1024
-	maxCharLimit := *maxPasteMiB * charactersPerMiB
+	maxCharLimit := *maxPasteMiB * bytesPerMiB
 
 	server := handlers.New(handlers.SiteProperties{
 		Title:      *title,
@@ -51,9 +54,9 @@ func main() {
 		// Litestream checkpoints the database itself.
 		ExternalCheckpoints: os.Getenv("DB_REPLICA_URL") != "",
 	})
-	h := gorilla.LoggingHandler(os.Stdout, server.Router())
-	if os.Getenv("LP_BEHIND_PROXY") != "" {
-		h = handlers.ProxyIPHeadersHandler(h, os.Getenv("LP_CLIENT_IP_HEADER"))
+	h := handlers.AccessLogHandler(os.Stdout, server.Router())
+	if behindProxy {
+		h = handlers.ProxyIPHeadersHandler(h, clientIPHeader)
 	}
 	http.Handle("/", h)
 

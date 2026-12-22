@@ -157,6 +157,30 @@ func TestProxyIPHeadersHandler(t *testing.T) {
 	}
 }
 
+func TestBehindProxy(t *testing.T) {
+	for value, want := range map[string]bool{
+		"":      false,
+		"0":     false,
+		"false": false,
+		"False": false,
+		"no":    false,
+		"n":     false,
+		"off":   false,
+		" off ": false,
+		"y":     true,
+		"yes":   true,
+		"1":     true,
+		"true":  true,
+	} {
+		t.Run(value, func(t *testing.T) {
+			t.Setenv("LP_BEHIND_PROXY", value)
+			if got := BehindProxy(); got != want {
+				t.Errorf("BehindProxy()=%v, want=%v", got, want)
+			}
+		})
+	}
+}
+
 func TestProxiedClientsAreRateLimitedByRealIP(t *testing.T) {
 	limiter := limit.New(1)
 	h := ProxyIPHeadersHandler(limiter.Limit(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
