@@ -1,12 +1,12 @@
 # LogPasta
 
 [![CI](https://github.com/Zerout/logpasta/actions/workflows/ci.yml/badge.svg)](https://github.com/Zerout/logpasta/actions/workflows/ci.yml)
-[![Docker Pulls](https://img.shields.io/docker/pulls/zeroutin/logpasta.svg?maxAge=604800)](https://hub.docker.com/r/zeroutin/logpasta/)
+[![Docker Pulls](https://img.shields.io/docker/pulls/zeroutin/logpasta)](https://hub.docker.com/r/zeroutin/logpasta/)
 [![License](http://img.shields.io/:license-mit-blue.svg?style=flat-square)](LICENSE)
 
 A minimalist web service for uploading and sharing log files.
 
-LogPasta is a fork of [LogPaste](https://github.com/mtlynch/logpaste) by Michael Lynch. The article [How Litestream Eliminated My Database Server for $0.03/month](https://mtlynch.io/litestream/) explains the idea behind it.
+LogPasta is a fork of [LogPaste](https://github.com/mtlynch/logpaste) by Michael Lynch.
 
 ## Features
 
@@ -41,7 +41,7 @@ tar -xzf "logpasta-v${VERSION}-linux-${ARCH}.tar.gz"
 PORT=3001 ./logpasta
 ```
 
-LogPasta stores pastes in `data/store.db`, relative to the directory you start it from, so always start it from the same directory, and back up `data/` or replicate it as described below. The [settings](#settings) are the same environment variables as with Docker. Before exposing LogPasta to the internet, read [Securing your deployment](#securing-your-deployment).
+LogPasta stores pastes in `data/store.db`, relative to the directory you start it from, so always start it from the same directory, and back up `data/` or replicate it as described below. The [environment variables](#environment-variables) are the same as with Docker. Before exposing LogPasta to the internet, read [Securing your deployment](#securing-your-deployment).
 
 #### Replicating data without Docker
 
@@ -153,7 +153,7 @@ To switch from a container that runs as root:
    ```
 
 2. Stop and remove the container with `docker stop logpasta` and `docker rm logpasta`.
-3. Follow the steps above with that folder, and add the [settings](#settings) that you used before.
+3. Follow the steps above with that folder, and add the settings that you used before.
 
 ### From Docker + cloud data replication
 
@@ -260,7 +260,7 @@ docker run \
   zeroutin/logpasta:0.4.5
 ```
 
-With Docker Compose, set the same variables under `environment`. [Settings](#settings) lists all of them.
+With Docker Compose, set the same variables under `environment`. See [all environment variables](#environment-variables).
 
 ## Securing your deployment
 
@@ -430,12 +430,8 @@ Then use `logpasta` as the image name in the examples above. You can adjust the 
 
 ## Contributing
 
-Bug reports and pull requests are welcome. The [contribution guide](CONTRIBUTING.md) explains how to start.
+Bug reports and pull requests are welcome; see [how to contribute](CONTRIBUTING.md). Please [report security problems privately](SECURITY.md).
 
-## Security
+## Further reading
 
-Please report vulnerabilities privately. The [security policy](SECURITY.md) explains how.
-
-## License
-
-LogPasta is free and open source. The [MIT License](LICENSE) explains what you may do with it.
+- ["How Litestream Eliminated My Database Server for $0.03/month"](https://mtlynch.io/litestream/): Explains the motivation behind the original LogPaste
