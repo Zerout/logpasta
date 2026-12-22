@@ -6,10 +6,47 @@ The release workflow publishes each version's section below as its GitHub releas
 
 ## [Unreleased]
 
+## [0.4.5] - 2026-12-23
+
+This release fixes several security problems and makes LogPasta easier to run safely. Existing pastes, links and flags keep working.
+
+### Security
+
+- Slow clients use much less of the server's memory. LogPasta kept a whole paste in memory until the client had sent or received all of it, so many slow or simultaneous clients could crash it. Now, uploads larger than 64 KiB go to a temporary file in the data folder while they arrive, and downloads are read from the database in pieces. In tests, a crash took about ten times as many connections as before. The nginx example in the README limits those, too.
+- `LP_BEHIND_PROXY=false`, `no`, `0` and `off` now mean that there is no proxy. Before, any value turned proxy mode on, which let clients forge their IP address and evade the upload limit.
+- New pastes get links with 10 random characters instead of 8, which makes them about 4,000 times harder to guess. Existing links keep working.
+- The access log shortens links to pastes, because anyone who knows a link can read the paste. Clients can no longer write fake lines to the log when they reach LogPasta without a proxy.
+- Pastes are no longer stored in browser and proxy caches, and search engines are asked not to list them. Links from the homepage to other sites no longer reveal the server's address.
+- Updated the bundled SQLite from 3.45.1 to 3.55.0, which fixes known vulnerabilities ([GHSA-mm5h-fpwx-37fx](https://github.com/mattn/go-sqlite3/security/advisories/GHSA-mm5h-fpwx-37fx)). They need a crafted database or SQL text, which visitors can't supply.
+
+### Added
+
+- Every setting now has an environment variable, such as `LP_PER_MINUTE_LIMIT` for `-perminutelimit`, and the README uses these everywhere. The flags keep working. If you use both, the flag counts.
+- Documented what to set behind nginx, Caddy, Traefik, Apache and HAProxy, so that LogPasta can tell visitors apart.
+- Documented how to run the Docker image without root, with a read-only file system and a memory limit, using `docker run` or Docker Compose, and how to switch to this setup.
+- LogPasta logs its settings when it starts, and warns about options that it ignores or that make no sense. For example, it ignores everything after `-showdocs false`, which must be written as `-showdocs=false`.
+- LogPasta warns if a request seems to come through a reverse proxy that it hasn't been told about, or if it can't write to its database.
+- The release archives and the Docker image contain the license texts of LogPasta, Litestream and the code they include. The archives used to contain only the binary.
+- A [security policy](https://github.com/Zerout/logpasta/blob/master/SECURITY.md) and a [contribution guide](https://github.com/Zerout/logpasta/blob/master/CONTRIBUTING.md).
+
 ### Changed
 
 - Only the highest version is now marked as the latest release on GitHub and tagged `latest` on Docker Hub and the GitHub Container Registry. Before, whichever release finished last took `latest`, even if it was an older version. Releases also run one at a time.
+- If an upload form has several fields, LogPasta always uses the first text field, or the first file if there is no text. Before, it picked one at random.
+- Downloads announce their size, so that clients notice if the connection breaks before the end.
+- If LogPasta has no access to its data folder, the error says which user needs it.
 - Release notes no longer have line breaks in the middle of sentences.
+- Dependabot now proposes new versions of LogPasta's dependencies every month.
+
+### Fixed
+
+- With Litestream, LogPasta now leaves checkpoints of the database to Litestream even while it handles several requests at once.
+- Folders of static files no longer show a listing, and malformed static paths are answered with 404 instead of 500.
+
+### Removed
+
+- The outdated deployment guides for Heroku and Google Cloud Run. The last version is [in the 0.4.4 source code](https://github.com/Zerout/logpasta/tree/0.4.4/docs/deployment).
+- The Nix development environment and `dev-scripts/enable-multiarch-docker`, which nothing used anymore.
 
 ## [0.4.4] - 2026-12-21
 
@@ -77,7 +114,8 @@ No Docker images were published for this version. Use 0.4.3 instead.
 
 The first release of LogPasta, a fork of [LogPaste](https://github.com/mtlynch/logpaste) 0.3.5 by Michael Lynch. See the [release notes](https://github.com/Zerout/logpasta/releases/tag/0.4.0).
 
-[Unreleased]: https://github.com/Zerout/logpasta/compare/0.4.4...HEAD
+[Unreleased]: https://github.com/Zerout/logpasta/compare/0.4.5...HEAD
+[0.4.5]: https://github.com/Zerout/logpasta/compare/0.4.4...0.4.5
 [0.4.4]: https://github.com/Zerout/logpasta/compare/0.4.3...0.4.4
 [0.4.3]: https://github.com/Zerout/logpasta/compare/0.4.2...0.4.3
 [0.4.2]: https://github.com/Zerout/logpasta/compare/0.4.1...0.4.2
