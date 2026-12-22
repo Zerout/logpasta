@@ -23,13 +23,13 @@ func (s defaultServer) pasteGet() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("id")
 		w.Header().Set("Content-Type", "text/plain; charset=UTF-8")
-		// Pastes are untrusted. Even if a browser ever rendered one as a page,
-		// it must not load anything or run scripts.
-		w.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
 		// Logs often contain secrets, so keep pastes out of the caches of
 		// browsers and proxies, and out of search engines.
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Robots-Tag", "noindex, nofollow")
+		// Pastes are untrusted. Even if a browser ever rendered one as a page,
+		// it must not load anything or run scripts.
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
 		contents, err := s.store.GetEntry(id)
 		if err != nil {
 			if _, ok := errors.AsType[store.EntryNotFoundError](err); ok {
