@@ -269,18 +269,20 @@ LogPasta uses the same database file, flags, and environment variables as LogPas
 
 ### Command-line flags
 
-| Flag              | Meaning                                                                                             | Default Value                                          |
-| ----------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| `-title`          | Title to display on homepage                                                                        | `"LogPasta"`                                           |
-| `-subtitle`       | Subtitle to display on homepage                                                                     | `"A minimalist, open-source debug log upload service"` |
-| `-footer`         | Footer to display on homepage (may include HTML)                                                    |                                                        |
-| `-showdocs`       | Whether to display usage documentation on homepage                                                  | `true`                                                 |
-| `-perminutelimit` | Uploads an IP may make in a burst; it then regains one per minute (IPv6 clients are grouped by /64) | `0` (no limit)                                         |
-| `-maxsize`        | Max file size users can upload                                                                      | `2` (2 MiB)                                            |
+You can set each of these with a flag or, from LogPasta 0.4.5 on, with an environment variable. With Docker, environment variables are usually easier. If you use both, the flag counts.
+
+| Flag              | Environment variable  | Meaning                                                                                             | Default Value                                          |
+| ----------------- | --------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `-title`          | `LP_TITLE`            | Title to display on homepage                                                                        | `"LogPasta"`                                           |
+| `-subtitle`       | `LP_SUBTITLE`         | Subtitle to display on homepage                                                                     | `"A minimalist, open-source debug log upload service"` |
+| `-footer`         | `LP_FOOTER`           | Footer to display on homepage (may include HTML)                                                    |                                                        |
+| `-showdocs`       | `LP_SHOW_DOCS`        | Whether to display usage documentation on homepage                                                  | `true`                                                 |
+| `-perminutelimit` | `LP_PER_MINUTE_LIMIT` | Uploads an IP may make in a burst; it then regains one per minute (IPv6 clients are grouped by /64) | `0` (no limit)                                         |
+| `-maxsize`        | `LP_MAX_SIZE`         | Max file size users can upload                                                                      | `2` (2 MiB)                                            |
 
 ### Docker environment variables
 
-You can adjust behavior of the Docker container by passing these parameters with `docker run -e`:
+You can adjust behavior of the Docker container by passing these parameters, and the environment variables [for the flags](#command-line-flags), with `docker run -e`:
 
 | Environment Variable           | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
