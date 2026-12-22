@@ -389,30 +389,49 @@ LogPasta uses the same database file, flags, and environment variables as LogPas
 
 ## Parameters
 
+LogPasta reads its settings from environment variables. With `docker run`, set them with `-e`. With Docker Compose, set them under `environment`.
+
+When LogPasta starts, it logs the settings in effect, and warns about the ones that it ignores:
+
+```bash
+docker logs logpasta 2>&1 | grep -E 'Settings|WARNING'
+```
+
+### Environment variables
+
+| Variable                       | Meaning                                                                                                                                                                                                      | Default                                                |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------ |
+| `PORT`                         | TCP port on which LogPasta accepts HTTP connections                                                                                                                                                          | `3001`                                                 |
+| `LP_TITLE`                     | Title of the homepage                                                                                                                                                                                        | `LogPasta`                                             |
+| `LP_SUBTITLE`                  | Subtitle of the homepage                                                                                                                                                                                     | `A minimalist, open-source debug log upload service`   |
+| `LP_FOOTER`                    | Footer of the homepage, which may contain HTML                                                                                                                                                               | None                                                   |
+| `LP_SHOW_DOCS`                 | Whether the homepage explains how to upload from the command line and with JavaScript                                                                                                                        | `true`                                                 |
+| `LP_PER_MINUTE_LIMIT`          | Uploads that an IP may make in a burst. It then regains one per minute. IPv6 clients are grouped by /64. `0` means no limit                                                                                  | `0`                                                    |
+| `LP_MAX_SIZE`                  | Maximum size of a paste in MiB                                                                                                                                                                               | `2`                                                    |
+| `LP_BEHIND_PROXY`              | Whether visitors can reach LogPasta only through a reverse proxy. LogPasta then uses the address that the proxy reports, and returns `https://` links. See [Behind a reverse proxy](#behind-a-reverse-proxy) | `false`                                                |
+| `LP_CLIENT_IP_HEADER`          | Header in which the reverse proxy reports the visitor's address. See [Behind a reverse proxy](#behind-a-reverse-proxy)                                                                                       | Last address in `X-Forwarded-For`, or else `X-Real-IP` |
+| `DB_REPLICA_URL`               | Where Litestream replicates the database, such as `s3://your-bucket-name/db`                                                                                                                                 | None                                                   |
+| `DB_SYNC_INTERVAL`             | How often Litestream replicates changes                                                                                                                                                                      | `10s`                                                  |
+| `LITESTREAM_REGION`            | AWS region of your S3 bucket                                                                                                                                                                                 | None                                                   |
+| `LITESTREAM_ACCESS_KEY_ID`     | AWS access key ID of an IAM role with access to the bucket                                                                                                                                                   | None                                                   |
+| `LITESTREAM_SECRET_ACCESS_KEY` | AWS secret access key that belongs to it                                                                                                                                                                     | None                                                   |
+
+For `LP_SHOW_DOCS` and `LP_BEHIND_PROXY`, `yes`, `y`, `on` and `1` also mean `true`, and `no`, `n`, `off` and `0` also mean `false`.
+
 ### Command-line flags
 
-| Flag              | Meaning                                                                                             | Default Value                                          |
-| ----------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| `-title`          | Title to display on homepage                                                                        | `"LogPasta"`                                           |
-| `-subtitle`       | Subtitle to display on homepage                                                                     | `"A minimalist, open-source debug log upload service"` |
-| `-footer`         | Footer to display on homepage (may include HTML)                                                    |                                                        |
-| `-showdocs`       | Whether to display usage documentation on homepage                                                  | `true`                                                 |
-| `-perminutelimit` | Uploads an IP may make in a burst; it then regains one per minute (IPv6 clients are grouped by /64) | `0` (no limit)                                         |
-| `-maxsize`        | Max file size users can upload                                                                      | `2` (2 MiB)                                            |
+If you already use flags, you can keep them. They do the same as these environment variables, which LogPasta 0.4.4 and earlier don't know yet. If you use both, the flag counts.
 
-### Docker environment variables
+| Flag              | Environment variable  |
+| ----------------- | --------------------- |
+| `-title`          | `LP_TITLE`            |
+| `-subtitle`       | `LP_SUBTITLE`         |
+| `-footer`         | `LP_FOOTER`           |
+| `-showdocs`       | `LP_SHOW_DOCS`        |
+| `-perminutelimit` | `LP_PER_MINUTE_LIMIT` |
+| `-maxsize`        | `LP_MAX_SIZE`         |
 
-You can adjust behavior of the Docker container by passing these parameters with `docker run -e`:
-
-| Environment Variable           | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PORT`                         | TCP port on which to listen for HTTP connections (defaults to 3001)                                                                                                                                                                                                                                                                                                                                                                |
-| `LP_BEHIND_PROXY`              | Set to `y` when clients can reach LogPasta only through your reverse proxy. LogPasta then logs and rate-limits by the client IP your proxy reports, and generates `https://` paste URLs. Unless `LP_CLIENT_IP_HEADER` is set, that's the last `X-Forwarded-For` entry (or `X-Real-IP` when there's no `X-Forwarded-For`), so your proxy must add `X-Forwarded-For` to every request, as nginx's `$proxy_add_x_forwarded_for` does. |
-| `LP_CLIENT_IP_HEADER`          | Optional, with `LP_BEHIND_PROXY`. Name of a header your proxy always sets to the client IP, overwriting any value the client sent; LogPasta then uses only that header. Examples: `X-Real-IP` with nginx's `proxy_set_header X-Real-IP $remote_addr;`, `CF-Connecting-IP` behind Cloudflare (if clients can't bypass Cloudflare).                                                                                                  |
-| `DB_REPLICA_URL`               | S3 URL where you want to replicate the LogPasta datastore (e.g., `s3://mybucket.mydomain.com/db`)                                                                                                                                                                                                                                                                                                                                  |
-| `LITESTREAM_REGION`            | AWS region where your S3 bucket is located                                                                                                                                                                                                                                                                                                                                                                                         |
-| `LITESTREAM_ACCESS_KEY_ID`     | AWS access key ID for an IAM role with access to the bucket where you want to replicate data.                                                                                                                                                                                                                                                                                                                                      |
-| `LITESTREAM_SECRET_ACCESS_KEY` | AWS secret access key for an IAM role with access to the bucket where you want to replicate data.                                                                                                                                                                                                                                                                                                                                  |
+Write `-showdocs=false` with an equals sign. With a space, LogPasta ignores all flags after it.
 
 ### Building the Docker image yourself
 

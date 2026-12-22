@@ -35,6 +35,12 @@ func main() {
 		0, "number of pastes to allow per IP per minute (set to 0 to disable rate limiting)")
 	maxPasteMiB := flag.Int64("maxsize", 2, "max file size as MiB")
 
+	if err := setFlagsFromEnvironment(flag.CommandLine, os.Getenv); err != nil {
+		log.Fatal(err)
+	}
+	for _, warning := range unknownVariables(os.Environ()) {
+		log.Printf("WARNING: %s", warning)
+	}
 	flag.Parse()
 	for _, warning := range optionWarnings(flag.Args(), *perMinuteLimit, *maxPasteMiB) {
 		log.Printf("WARNING: %s", warning)

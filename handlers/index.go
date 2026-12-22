@@ -39,7 +39,7 @@ func (s defaultServer) serveIndexPage() http.HandlerFunc {
 		if err := indexTemplate.ExecuteTemplate(w, indexFilename, indexView{
 			Title:    s.siteProps.Title,
 			Subtitle: s.siteProps.Subtitle,
-			// The -footer flag is HTML by design, and only the operator sets it.
+			// The footer is HTML by design, and only the operator sets it.
 			FooterHTML: template.HTML(s.siteProps.FooterHTML), // #nosec G203
 			ShowDocs:   s.siteProps.ShowDocs,
 		}); err != nil {
