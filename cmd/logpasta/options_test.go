@@ -1,0 +1,146 @@
+package main
+
+import (
+	"bytes"
+	"log"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+)
+
+func TestOptionWarnings(t *testing.T) {
+	for _, tt := range []struct {
+		description    string
+		ignored        []string
+		perMinuteLimit int
+		maxPasteMiB    int64
+		want           []string
+	}{
+		{
+			description:    "valid options",
+			perMinuteLimit: 10,
+			maxPasteMiB:    2,
+		},
+		{
+			description:    "rate limiting turned off",
+			perMinuteLimit: 0,
+			maxPasteMiB:    2,
+		},
+		{
+			description:    "options after a stray argument",
+			ignored:        []string{"false", "-perminutelimit", "5"},
+			perMinuteLimit: 0,
+			maxPasteMiB:    2,
+			want:           []string{`"false" "-perminutelimit" "5"`},
+		},
+		{
+			description:    "negative upload limit",
+			perMinuteLimit: -5,
+			maxPasteMiB:    2,
+			want:           []string{"upload limit is -5"},
+		},
+		{
+			description: "zero paste size",
+			maxPasteMiB: 0,
+			want:        []string{"paste size is 0 MiB"},
+		},
+		{
+			description: "negative paste size",
+			maxPasteMiB: -1,
+			want:        []string{"paste size is -1 MiB"},
+		},
+		{
+			description: "paste size that overflows when converted to bytes",
+			maxPasteMiB: 99999999999999,
+			want:        []string{"paste size is 99999999999999 MiB"},
+		},
+		{
+			description:    "several mistakes",
+			ignored:        []string{"typo"},
+			perMinuteLimit: -1,
+			maxPasteMiB:    -1,
+			want:           []string{`"typo"`, "upload limit is -1", "paste size is -1 MiB"},
+		},
+	} {
+		t.Run(tt.description, func(t *testing.T) {
+			got := optionWarnings(tt.ignored, tt.perMinuteLimit, tt.maxPasteMiB)
+			if len(got) != len(tt.want) {
+				t.Fatalf("got %d warnings %q, want %d", len(got), got, len(tt.want))
+			}
+			for i, want := range tt.want {
+				if !strings.Contains(got[i], want) {
+					t.Errorf("warning %q does not contain %q", got[i], want)
+				}
+			}
+		})
+	}
+}
+
+func TestHandlerUsesTheRightClientIP(t *testing.T) {
+	const (
+		connection = "192.0.2.1" // httptest's default.
+		header     = "198.51.100.7"
+	)
+	for _, tt := range []struct {
+		description string
+		behindProxy bool
+		clientIP    string
+		warningWant bool
+	}{
+		{description: "without a proxy", behindProxy: false, clientIP: connection, warningWant: true},
+		{description: "behind a proxy", behindProxy: true, clientIP: header, warningWant: false},
+	} {
+		t.Run(tt.description, func(t *testing.T) {
+			var accessLog, errorLog bytes.Buffer
+			previous := log.Writer()
+			log.SetOutput(&errorLog)
+			defer log.SetOutput(previous)
+
+			h := newHandler(&accessLog, http.NotFoundHandler(), tt.behindProxy, "")
+			r := httptest.NewRequest(http.MethodGet, "/", nil)
+			r.Header.Set("X-Forwarded-For", header)
+			h.ServeHTTP(httptest.NewRecorder(), r)
+
+			if got := accessLog.String(); !strings.HasPrefix(got, tt.clientIP+" ") {
+				t.Errorf("access log %q does not start with %s", got, tt.clientIP)
+			}
+			if got := strings.Contains(errorLog.String(), "WARNING"); got != tt.warningWant {
+				t.Errorf("warned about a proxy: %v, want %v", got, tt.warningWant)
+			}
+		})
+	}
+}
+
+func TestSettingsSummary(t *testing.T) {
+	for _, tt := range []struct {
+		description    string
+		perMinuteLimit int
+		behindProxy    bool
+		clientIPHeader string
+		want           string
+	}{
+		{
+			description: "defaults",
+			want:        "Settings: pastes up to 2 MiB, no upload limit, not behind a proxy",
+		},
+		{
+			description:    "upload limit behind a proxy",
+			perMinuteLimit: 10,
+			behindProxy:    true,
+			clientIPHeader: "X-Real-IP",
+			want:           "Settings: pastes up to 2 MiB, upload limit 10 per client, behind a proxy that reports client IPs in X-Real-IP",
+		},
+		{
+			description: "proxy without a client IP header",
+			behindProxy: true,
+			want:        "Settings: pastes up to 2 MiB, no upload limit, behind a proxy that reports client IPs in X-Forwarded-For or X-Real-IP",
+		},
+	} {
+		t.Run(tt.description, func(t *testing.T) {
+			if got := settingsSummary(tt.perMinuteLimit, 2, tt.behindProxy, tt.clientIPHeader); got != tt.want {
+				t.Errorf("got  %q\nwant %q", got, tt.want)
+			}
+		})
+	}
+}

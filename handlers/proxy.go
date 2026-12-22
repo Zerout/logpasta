@@ -1,10 +1,50 @@
 package handlers
 
 import (
+	"log"
 	"net/http"
 	"net/netip"
+	"os"
 	"strings"
+	"sync"
 )
+
+// BehindProxy reports whether the LP_BEHIND_PROXY environment variable says that
+// clients can reach the server only through a reverse proxy.
+//
+// Values that say no, such as "false", count as not set. Trusting a proxy's
+// headers when there is no proxy lets clients forge their IP address, and so
+// evade the upload limit.
+func BehindProxy() bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("LP_BEHIND_PROXY"))) {
+	case "", "0", "f", "false", "n", "no", "off":
+		return false
+	}
+	return true
+}
+
+// WarnAboutProxy logs a warning when the first request seems to come through a
+// reverse proxy. It is for servers that aren't supposed to be behind one: they
+// would see only the proxy's address, and treat all visitors as a single client.
+//
+// Visitors can send the same headers without a proxy, so the warning must not
+// lead operators to trust them blindly.
+func WarnAboutProxy(next http.Handler) http.Handler {
+	var once sync.Once
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		for _, header := range []string{"X-Forwarded-For", "X-Real-IP"} {
+			if r.Header.Get(header) == "" {
+				continue
+			}
+			once.Do(func() {
+				log.Printf("WARNING: a request has the header %s, which reverse proxies add. "+
+					"If visitors can reach LogPasta only through your proxy, set LP_BEHIND_PROXY=y, or the log and the upload limit can't tell them apart. "+
+					"If you don't use a proxy, ignore this warning: a visitor sent the header, and LP_BEHIND_PROXY=y would let visitors fake their address", header)
+			})
+		}
+		next.ServeHTTP(w, r)
+	})
+}
 
 // ProxyIPHeadersHandler replaces each request's RemoteAddr with the client IP
 // reported by a reverse proxy. Only use it when the server is reachable solely

@@ -1,8 +1,11 @@
 package handlers
 
 import (
+	"bytes"
+	"log"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/Zerout/logpasta/limit"
@@ -152,6 +155,66 @@ func TestProxyIPHeadersHandler(t *testing.T) {
 			h.ServeHTTP(w, r)
 			if got, want := w.Code, http.StatusNoContent; got != want {
 				t.Fatalf("status=%d, want=%d", got, want)
+			}
+		})
+	}
+}
+
+func TestBehindProxy(t *testing.T) {
+	for value, want := range map[string]bool{
+		"":      false,
+		"0":     false,
+		"false": false,
+		"False": false,
+		"no":    false,
+		"n":     false,
+		"off":   false,
+		" off ": false,
+		"y":     true,
+		"yes":   true,
+		"1":     true,
+		"true":  true,
+	} {
+		t.Run(value, func(t *testing.T) {
+			t.Setenv("LP_BEHIND_PROXY", value)
+			if got := BehindProxy(); got != want {
+				t.Errorf("BehindProxy()=%v, want=%v", got, want)
+			}
+		})
+	}
+}
+
+func TestWarnAboutProxy(t *testing.T) {
+	for _, tt := range []struct {
+		description  string
+		header       string
+		warningsWant int
+	}{
+		{description: "direct requests", header: "User-Agent", warningsWant: 0},
+		{description: "proxy with X-Forwarded-For", header: "X-Forwarded-For", warningsWant: 1},
+		{description: "proxy with X-Real-IP", header: "X-Real-IP", warningsWant: 1},
+	} {
+		t.Run(tt.description, func(t *testing.T) {
+			var out bytes.Buffer
+			previous := log.Writer()
+			log.SetOutput(&out)
+			defer log.SetOutput(previous)
+
+			served := 0
+			h := WarnAboutProxy(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+				served++
+			}))
+			for range 3 {
+				r := httptest.NewRequest(http.MethodGet, "/", nil)
+				r.Header.Set(tt.header, "192.0.2.7")
+				h.ServeHTTP(httptest.NewRecorder(), r)
+			}
+
+			if got, want := served, 3; got != want {
+				t.Errorf("served %d requests, want %d", got, want)
+			}
+			if got, want := strings.Count(out.String(), "WARNING"), tt.warningsWant; got != want {
+				t.Errorf("logged %d warnings, want %d: %s", got, want, out.String())
 			}
 		})
 	}

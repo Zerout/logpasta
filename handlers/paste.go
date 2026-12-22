@@ -8,7 +8,6 @@ import (
 	"log"
 	"mime/multipart"
 	"net/http"
-	"os"
 	"strings"
 
 	"github.com/Zerout/logpasta/random"
@@ -36,7 +35,7 @@ func (s defaultServer) pasteGet() http.HandlerFunc {
 				http.Error(w, "entry not found", http.StatusNotFound)
 				return
 			}
-			log.Printf("failed to retrieve entry %q from datastore: %v", id, err)
+			log.Printf("failed to retrieve entry %q from datastore: %v", shortenEntryId(id), err)
 			http.Error(w, "failed to retrieve entry", http.StatusInternalServerError)
 			return
 		}
@@ -212,7 +211,7 @@ func anyFileInForm(formFiles map[string][]*multipart.FileHeader) (multipart.File
 func baseURLFromRequest(r *http.Request) string {
 	var scheme string
 	// If we're running behind a proxy, assume that it's a TLS proxy.
-	if r.TLS != nil || os.Getenv("LP_BEHIND_PROXY") != "" {
+	if r.TLS != nil || BehindProxy() {
 		scheme = "https"
 	} else {
 		scheme = "http"
