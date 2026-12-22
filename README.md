@@ -135,12 +135,14 @@ services:
     restart: unless-stopped
     environment:
       PORT: "3001"
+      # Is there a reverse proxy in front? Then add the variables from the
+      # section "Behind a reverse proxy".
     ports: ["127.0.0.1:3001:3001"]
     volumes: ["./data:/app/data"]
     command: ["-perminutelimit=10"]
 ```
 
-Either way, LogPasta accepts connections only from the server itself. To make it available to others, put a reverse proxy in front of it, as described in [Securing your deployment](#securing-your-deployment).
+Either way, LogPasta accepts connections only from the server itself. To make it available to others, put a reverse proxy in front of it, and tell LogPasta about the proxy, as explained in [Behind a reverse proxy](#behind-a-reverse-proxy).
 
 To switch from a container that runs as root:
 
@@ -264,14 +266,44 @@ Anyone who knows a paste's URL can read it, and logs often contain secrets, so t
 
 - **Serve it over HTTPS.** LogPasta itself only speaks plain HTTP. Put a reverse proxy that handles TLS, such as nginx or Caddy, in front of it.
 - **Make the proxy the only way in.** Ports published with `docker run -p` bypass host firewalls such as UFW. If your proxy runs on the same host, publish the port on loopback only (`-p 127.0.0.1:3001:3001`), or put both containers on one Docker network and don't publish the port at all.
-- **Tell LogPasta about the proxy.** Set `LP_BEHIND_PROXY=y` so logs and rate limits use real client IPs instead of the proxy's. Then make the proxy report the client IP in a header it always sets itself, and name that header in `LP_CLIENT_IP_HEADER`: with nginx, add `proxy_set_header X-Real-IP $remote_addr;` and set `LP_CLIENT_IP_HEADER=X-Real-IP`. Without `LP_CLIENT_IP_HEADER`, your proxy must add `X-Forwarded-For` to every request, or clients can pretend to be someone else.
+- **Tell LogPasta about the proxy.** Otherwise, the log and the upload limit can't tell visitors apart. [Behind a reverse proxy](#behind-a-reverse-proxy) explains what to set for which proxy.
 - **Keep your data.** Mount a volume on `/app/data` or set up Litestream (`DB_REPLICA_URL`). Otherwise, removing or recreating the container, for example to upgrade it, deletes every paste.
 - **Limit uploads.** Uploads are unlimited by default and kept forever. Use `-perminutelimit`, or rate-limit in your proxy as in the example below.
 - **Stop it gracefully.** Use `docker stop` (not `docker kill` or `docker rm -f`), so that with Litestream the newest pastes are synced to your bucket before the container exits.
 - **Stay up to date.** Pull new images with `docker pull zeroutin/logpasta` and recreate the container. With Docker Compose, change the version in `compose.yaml` and run `docker compose up -d`. If you build the image yourself, rebuild regularly with `docker build --pull` to pick up security fixes in the base image.
 - **Don't run it as root.** The Docker image starts LogPasta as root inside the container unless you choose another user. The [setup without root](#from-docker-without-root) explains how.
 
-For example, behind nginx on the same host, after preparing the data folder for the [setup without root](#from-docker-without-root):
+### Behind a reverse proxy
+
+Behind a proxy, all requests reach LogPasta from the proxy's address. Unless LogPasta knows about the proxy, all visitors look the same: the log shows only the proxy, and everyone shares one upload limit. Two environment variables change that:
+
+- `LP_BEHIND_PROXY=y` makes LogPasta use the visitor's address that the proxy reports, instead of the proxy's own address. The links that command-line uploads get back then start with `https://`, too.
+- `LP_CLIENT_IP_HEADER` names the header in which the proxy reports the visitor's address. Without it, LogPasta looks in `X-Forwarded-For`, which most proxies send.
+
+Set exactly what the table says for your proxy:
+
+| Proxy   | Variables for LogPasta                                  | Proxy configuration                        |
+| ------- | ------------------------------------------------------- | ------------------------------------------ |
+| nginx   | `LP_BEHIND_PROXY=y` and `LP_CLIENT_IP_HEADER=X-Real-IP` | `proxy_set_header X-Real-IP $remote_addr;` |
+| Caddy   | `LP_BEHIND_PROXY=y`                                     | Nothing to add                             |
+| Traefik | `LP_BEHIND_PROXY=y`                                     | Nothing to add                             |
+| Apache  | `LP_BEHIND_PROXY=y`                                     | Nothing to add                             |
+| HAProxy | `LP_BEHIND_PROXY=y`                                     | `option forwardfor`                        |
+
+LogPasta trusts what the header says, so a wrong setting lets visitors fake their address and get around the upload limit:
+
+- Set these variables only if visitors can't reach LogPasta without the proxy.
+- Set `LP_CLIENT_IP_HEADER` only to a header that your proxy always overwrites. For example, nginx does that with `X-Real-IP` if you configure it as above, but Caddy passes on whatever the visitor sends in it.
+- If a service such as Cloudflare is in front of your proxy, your proxy sees only the address of that service. Use the header that the service sets, for Cloudflare `LP_CLIENT_IP_HEADER=CF-Connecting-IP`, and make sure that nobody can reach your proxy without the service.
+
+To check your setup, send a request with a fake address through the proxy. The log must show your own address, not `203.0.113.9`:
+
+```bash
+curl -s -o /dev/null -H 'X-Forwarded-For: 203.0.113.9' -H 'X-Real-IP: 203.0.113.9' https://paste.example.com/
+docker logs logpasta 2>&1 | tail -n 1
+```
+
+With `docker run`, set the variables with `-e`. For example, behind nginx on the same host, after preparing the data folder for the [setup without root](#from-docker-without-root):
 
 ```bash
 docker run \
@@ -292,7 +324,7 @@ docker run \
   -perminutelimit 10
 ```
 
-With Docker Compose, add the two `LP_` variables to `environment` instead:
+With Docker Compose, set them under `environment` instead:
 
 ```yaml
 environment:
@@ -301,7 +333,7 @@ environment:
   LP_CLIENT_IP_HEADER: X-Real-IP
 ```
 
-Then configure nginx:
+This is the matching configuration for nginx:
 
 ```nginx
 # In the http {} block: let each client IP upload 10 pastes per minute, and use
