@@ -16,10 +16,11 @@ import (
 
 // The server reads large pastes from the datastore in pieces while it sends
 // them, so that slow clients don't make it keep whole pastes in memory. SQLite
-// has to find the start of each piece again, so there is a maximum number.
+// loads the whole paste again for each piece, so the pieces of very large pastes
+// are larger, too.
 const (
 	minDownloadPiece  = 256 * 1024
-	maxDownloadPieces = 16
+	maxDownloadPieces = 8
 )
 
 type PastePutResponse struct {

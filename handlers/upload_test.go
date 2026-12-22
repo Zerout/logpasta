@@ -50,13 +50,6 @@ func TestUploadKeepsOnlySmallPastesInMemory(t *testing.T) {
 			if got, want := u.size, int64(tt.size); got != want {
 				t.Errorf("size=%d, want=%d", got, want)
 			}
-			files, err := os.ReadDir(folder)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if len(files) > 0 {
-				t.Errorf("found %s, but a crash must not leave files behind", files[0].Name())
-			}
 			got, err := u.contents()
 			if err != nil {
 				t.Fatal(err)
@@ -69,7 +62,44 @@ func TestUploadKeepsOnlySmallPastesInMemory(t *testing.T) {
 			if leaked := openFileDescriptors(t) - before; leaked > 0 {
 				t.Errorf("%d file descriptors leaked", leaked)
 			}
+			expectEmptyFolder(t, folder)
 		})
+	}
+}
+
+func expectEmptyFolder(t *testing.T, folder string) {
+	t.Helper()
+	files, err := os.ReadDir(folder)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(files) > 0 {
+		t.Errorf("%d temporary files are left, for example %s", len(files), files[0].Name())
+	}
+}
+
+func TestServerDeletesUploadsThatACrashLeftBehind(t *testing.T) {
+	t.Chdir(t.TempDir())
+	if err := os.Mkdir("data", 0o700); err != nil {
+		t.Fatal(err)
+	}
+	crashed := &upload{folder: "data"}
+	if _, err := io.Copy(crashed, strings.NewReader(strings.Repeat("A", 2*maxUploadMemory))); err != nil {
+		t.Fatal(err)
+	}
+	const unrelated = "data/upload-notes.txt"
+	if err := os.WriteFile(unrelated, []byte("belongs to the operator"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	s := New(SiteProperties{}, 0, MaxPasteCharacters, sqlite.Options{})
+	defer s.Close()
+
+	if _, err := os.Stat(crashed.file.Name()); !os.IsNotExist(err) {
+		t.Errorf("unfinished upload still exists: %v", err)
+	}
+	if _, err := os.Stat(unrelated); err != nil {
+		t.Errorf("deleted a file that doesn't belong to LogPasta: %v", err)
 	}
 }
 
@@ -165,6 +195,12 @@ func TestFormUploads(t *testing.T) {
 			statusWant:  http.StatusBadRequest,
 		},
 		{
+			description: "as many parts as possible",
+			parts:       append([]formPart{{name: "_", contents: "value"}}, make([]formPart, maxFormParts-1)...),
+			statusWant:  http.StatusOK,
+			contents:    "value",
+		},
+		{
 			description: "too many parts",
 			parts:       append([]formPart{{name: "_", contents: "value"}}, make([]formPart, maxFormParts)...),
 			statusWant:  http.StatusBadRequest,
@@ -172,14 +208,14 @@ func TestFormUploads(t *testing.T) {
 	} {
 		t.Run(tt.description, func(t *testing.T) {
 			ds := test_sqlite.New()
+			folder := t.TempDir()
 			s := defaultServer{
 				router:       http.NewServeMux(),
 				store:        ds,
 				maxCharLimit: MaxPasteCharacters,
-				uploadFolder: t.TempDir(),
+				uploadFolder: folder,
 			}
 			s.routes()
-			before := openFileDescriptors(t)
 
 			body, contentType := encodeForm(t, tt.parts)
 			r := httptest.NewRequest(http.MethodPost, "/", body)
@@ -190,9 +226,7 @@ func TestFormUploads(t *testing.T) {
 			if got, want := w.Code, tt.statusWant; got != want {
 				t.Fatalf("status=%d, want=%d", got, want)
 			}
-			if leaked := openFileDescriptors(t) - before; leaked > 1 {
-				t.Errorf("%d file descriptors leaked", leaked)
-			}
+			expectEmptyFolder(t, folder)
 			if w.Code != http.StatusOK {
 				return
 			}
@@ -204,31 +238,48 @@ func TestFormUploads(t *testing.T) {
 	}
 }
 
-func TestIncompleteFormIsRejected(t *testing.T) {
+func TestIncompleteUploadsAreRejected(t *testing.T) {
+	folder := t.TempDir()
 	s := defaultServer{
 		router:       http.NewServeMux(),
 		store:        test_sqlite.New(),
 		maxCharLimit: MaxPasteCharacters,
+		uploadFolder: folder,
 	}
 	s.routes()
 
-	body, contentType := encodeForm(t, []formPart{{name: "_", contents: "complete text"}})
-	r := httptest.NewRequest(http.MethodPost, "/", bytes.NewReader(body.Bytes()[:body.Len()-30]))
-	r.Header.Set("Content-Type", contentType)
-	w := httptest.NewRecorder()
-	s.router.ServeHTTP(w, r)
-	if got, want := w.Code, http.StatusBadRequest; got != want {
-		t.Errorf("status=%d, want=%d", got, want)
+	large := strings.Repeat("A", 2*maxUploadMemory)
+	form, contentType := encodeForm(t, []formPart{{name: "_", filename: "a.log", contents: large}})
+	for _, r := range []*http.Request{
+		httptest.NewRequest(http.MethodPost, "/", bytes.NewReader(form.Bytes()[:form.Len()-30])),
+		httptest.NewRequest(http.MethodPut, "/", io.MultiReader(strings.NewReader(large), brokenConnection{})),
+	} {
+		t.Run(r.Method, func(t *testing.T) {
+			r.Header.Set("Content-Type", contentType)
+			w := httptest.NewRecorder()
+			s.router.ServeHTTP(w, r)
+			if got, want := w.Code, http.StatusBadRequest; got != want {
+				t.Errorf("status=%d, want=%d", got, want)
+			}
+			expectEmptyFolder(t, folder)
+		})
 	}
+}
+
+type brokenConnection struct{}
+
+func (brokenConnection) Read([]byte) (int, error) {
+	return 0, io.ErrUnexpectedEOF
 }
 
 func TestUploadsAndDownloadsKeepEveryByte(t *testing.T) {
 	ds := test_sqlite.New()
+	folder := t.TempDir()
 	s := defaultServer{
 		router:       http.NewServeMux(),
 		store:        ds,
 		maxCharLimit: 6 * 1024 * 1024,
-		uploadFolder: t.TempDir(),
+		uploadFolder: folder,
 	}
 	s.routes()
 
@@ -250,6 +301,7 @@ func TestUploadsAndDownloadsKeepEveryByte(t *testing.T) {
 			if got, want := w.Code, http.StatusOK; got != want {
 				t.Fatalf("upload: status=%d, want=%d", got, want)
 			}
+			expectEmptyFolder(t, folder)
 			path := "/" + strings.Split(w.Body.String(), `"`)[3]
 
 			for _, method := range []string{http.MethodGet, http.MethodHead} {
@@ -342,6 +394,34 @@ func TestLargeUploadsNeedOnlyTheDataFolder(t *testing.T) {
 	s.Router().ServeHTTP(w, httptest.NewRequest(http.MethodPut, "/", strings.NewReader(strings.Repeat("A", 2*maxUploadMemory))))
 	if got, want := w.Code, http.StatusOK; got != want {
 		t.Errorf("status=%d, want=%d", got, want)
+	}
+}
+
+// countingStore has a single large entry, and counts how often it is read.
+type countingStore struct {
+	store.Store
+	size  int64
+	reads int
+}
+
+func (s *countingStore) ReadEntry(_ string, offset, length int64) ([]byte, int64, error) {
+	s.reads++
+	return make([]byte, min(length, s.size-offset)), s.size, nil
+}
+
+func TestVeryLargeDownloadsNeedOnlyAFewReads(t *testing.T) {
+	counting := &countingStore{size: 100 * maxDownloadPieces * minDownloadPiece}
+	s := defaultServer{router: http.NewServeMux(), store: counting}
+	s.routes()
+
+	w := httptest.NewRecorder()
+	s.router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/12345678", nil))
+	if got, want := int64(w.Body.Len()), counting.size; got != want {
+		t.Errorf("downloaded %d bytes, want %d", got, want)
+	}
+	// The first read finds out how large the entry is.
+	if got, want := counting.reads, 1+maxDownloadPieces; got > want {
+		t.Errorf("read the entry %d times, want at most %d", got, want)
 	}
 }
 

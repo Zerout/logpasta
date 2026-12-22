@@ -28,6 +28,7 @@ func New(sp SiteProperties, perMinuteLimit int, maxCharLimit int64, storeOpts sq
 		uploadFolder:  "data",
 		saves:         make(chan struct{}, maxSimultaneousSaves),
 	}
+	deleteLeftoverUploads(s.uploadFolder)
 	s.routes()
 	return s
 }

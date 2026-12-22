@@ -5,15 +5,20 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log"
 	"mime/multipart"
 	"os"
+	"path/filepath"
 	"strings"
 )
 
 // maxUploadMemory is how much of an upload stays in memory while the client
 // sends it. Most pastes are smaller.
 const maxUploadMemory = 64 * 1024
+
+// temporaryFilePattern is specific enough to never match someone else's file.
+const temporaryFilePattern = "logpasta-upload-*.tmp"
 
 // maxFormParts limits the work that a form with many tiny parts can cause. It is
 // the same limit that Go's own form parser has.
@@ -54,16 +59,11 @@ func (u *upload) Write(p []byte) (int, error) {
 }
 
 func (u *upload) moveToFile() error {
-	file, err := os.CreateTemp(u.folder, "upload-*")
+	file, err := os.CreateTemp(u.folder, temporaryFilePattern)
 	if err != nil {
 		return err
 	}
 	u.file = file
-	// An open file stays usable without its name, and the system deletes it as
-	// soon as it is closed, even if the server crashes.
-	if err := os.Remove(file.Name()); err != nil {
-		return err
-	}
 	_, err = u.memory.WriteTo(file)
 	u.memory = bytes.Buffer{}
 	return err
@@ -91,7 +91,7 @@ func (u *upload) reset() {
 	*u = upload{folder: u.folder}
 }
 
-// close releases the temporary file, if there is one.
+// close deletes the temporary file, if there is one.
 func (u *upload) close() {
 	if u.file == nil {
 		return
@@ -99,13 +99,31 @@ func (u *upload) close() {
 	if err := u.file.Close(); err != nil {
 		log.Printf("failed to close temporary file: %v", err)
 	}
+	// While one server replaces another one, the new one may have been faster.
+	if err := os.Remove(u.file.Name()); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		log.Printf("failed to delete temporary file: %v", err)
+	}
+}
+
+// deleteLeftoverUploads deletes the temporary files of uploads that were still
+// arriving when the server crashed or was killed.
+func deleteLeftoverUploads(folder string) {
+	files, err := filepath.Glob(filepath.Join(folder, temporaryFilePattern))
+	if err != nil {
+		log.Printf("failed to look for unfinished uploads: %v", err)
+	}
+	for _, file := range files {
+		if err := os.Remove(file); err != nil {
+			log.Printf("failed to delete unfinished upload: %v", err)
+		}
+	}
 }
 
 // receiveForm receives the paste from a form. That is the form's first value,
 // or its first file if it has no values.
 func receiveForm(form *multipart.Reader, paste *upload) error {
 	hasValue, hasFile := false, false
-	for range maxFormParts {
+	for parts := 1; ; parts++ {
 		part, err := form.NextPart()
 		if err == io.EOF {
 			if !hasValue && !hasFile {
@@ -115,6 +133,9 @@ func receiveForm(form *multipart.Reader, paste *upload) error {
 		}
 		if err != nil {
 			return err
+		}
+		if parts > maxFormParts {
+			return multipart.ErrMessageTooLarge
 		}
 
 		isFile := part.FileName() != ""
@@ -129,5 +150,4 @@ func receiveForm(form *multipart.Reader, paste *upload) error {
 		}
 		hasValue, hasFile = !isFile, isFile
 	}
-	return multipart.ErrMessageTooLarge
 }
