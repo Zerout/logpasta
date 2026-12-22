@@ -95,6 +95,7 @@ For a permanent installation, use [Docker Compose](https://docs.docker.com/compo
 services:
   logpasta:
     image: zeroutin/logpasta:0.4.4
+    container_name: logpasta
     user: "10001:10001" # Any number that no account on your server uses.
     read_only: true
     cap_drop: [ALL]
@@ -120,7 +121,7 @@ To switch from a container that you started with `docker run`:
 1. Check that its data is in a folder on your server. This command prints the folder. If it prints nothing, removing the container deletes all pastes.
 
    ```bash
-   docker inspect -f '{{range .Mounts}}{{.Source}}{{end}}' logpasta
+   docker inspect -f '{{range .Mounts}}{{if eq .Destination "/app/data"}}{{.Source}}{{end}}{{end}}' logpasta
    ```
 
 2. Stop and remove the container with `docker stop logpasta` and `docker rm logpasta`.
@@ -243,7 +244,7 @@ Anyone who knows a paste's URL can read it, and logs often contain secrets, so t
 - **Keep your data.** Mount a volume on `/app/data` or set up Litestream (`DB_REPLICA_URL`). Otherwise, removing or recreating the container, for example to upgrade it, deletes every paste.
 - **Limit uploads.** Uploads are unlimited by default and kept forever. Use `-perminutelimit`, or rate-limit in your proxy as in the example below.
 - **Stop it gracefully.** Use `docker stop` (not `docker kill` or `docker rm -f`), so that with Litestream the newest pastes are synced to your bucket before the container exits.
-- **Stay up to date.** Pull new images with `docker pull zeroutin/logpasta` and recreate the container. If you build the image yourself, rebuild regularly with `docker build --pull` to pick up security fixes in the base image.
+- **Stay up to date.** With Docker Compose, change the version in `compose.yaml`, and then run `docker compose up -d`. Otherwise, pull new images with `docker pull zeroutin/logpasta` and recreate the container. If you build the image yourself, rebuild regularly with `docker build --pull` to pick up security fixes in the base image.
 - **Don't run it as root.** The Docker image starts LogPasta as root inside the container unless you choose another user, as the [Docker Compose setup](#from-docker-compose) does.
 
 For example, to run LogPasta behind nginx on the same host, add this to the `logpasta` service in the [Docker Compose setup](#from-docker-compose):
