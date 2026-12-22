@@ -148,6 +148,30 @@ func TestRoutes(t *testing.T) {
 			path:        "/static/not-found.css",
 			status:      http.StatusNotFound,
 		},
+		{
+			description: "GET static directory",
+			method:      http.MethodGet,
+			path:        "/static/",
+			status:      http.StatusNotFound,
+		},
+		{
+			description: "GET static subdirectory",
+			method:      http.MethodGet,
+			path:        "/static/css/",
+			status:      http.StatusNotFound,
+		},
+		{
+			description: "GET static subdirectory without trailing slash",
+			method:      http.MethodGet,
+			path:        "/static/css",
+			status:      http.StatusNotFound,
+		},
+		{
+			description: "GET malformed static path",
+			method:      http.MethodGet,
+			path:        "/static/css/%ff",
+			status:      http.StatusNotFound,
+		},
 	} {
 		t.Run(tt.description, func(t *testing.T) {
 			req := httptest.NewRequest(tt.method, tt.path, nil)

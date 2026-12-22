@@ -26,6 +26,10 @@ func (s defaultServer) pasteGet() http.HandlerFunc {
 		// Pastes are untrusted. Even if a browser ever rendered one as a page,
 		// it must not load anything or run scripts.
 		w.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
+		// Logs often contain secrets, so keep pastes out of the caches of
+		// browsers and proxies, and out of search engines.
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("X-Robots-Tag", "noindex, nofollow")
 		contents, err := s.store.GetEntry(id)
 		if err != nil {
 			if _, ok := errors.AsType[store.EntryNotFoundError](err); ok {
@@ -122,8 +126,13 @@ func (s defaultServer) pastePost() http.HandlerFunc {
 	}
 }
 
+// entryIdLength makes pastes impossible to find by guessing, as knowing the ID
+// is all it takes to read one: 16 characters have about 95 bits of randomness.
+// Pastes with shorter IDs from earlier versions stay available.
+const entryIdLength = 16
+
 func generateEntryId() string {
-	return random.String(8)
+	return random.String(entryIdLength)
 }
 
 func validatePaste(p string, w http.ResponseWriter, maxCharLimit int64) bool {

@@ -21,6 +21,20 @@ func CachingFileServer(h http.Handler) http.Handler {
 	})
 }
 
+// filesOnlyFS hides everything but regular files, so that directories don't get
+// a listing, and malformed paths are not found instead of a server error.
+type filesOnlyFS struct {
+	fs.FS
+}
+
+func (f filesOnlyFS) Open(name string) (fs.File, error) {
+	info, err := fs.Stat(f.FS, name)
+	if err != nil || !info.Mode().IsRegular() {
+		return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrNotExist}
+	}
+	return f.FS.Open(name)
+}
+
 // legacyEmbedScriptHandler serves logpasta.js at the script's old LogPaste URL,
 // so pages that embed /static/js/logpaste.js keep working.
 func legacyEmbedScriptHandler() http.Handler {
@@ -42,7 +56,7 @@ func GetStaticFilesHandler() http.Handler {
 	}
 
 	// Create a file server for the static files
-	fileServer := http.FileServer(http.FS(staticFS))
+	fileServer := http.FileServer(http.FS(filesOnlyFS{staticFS}))
 
 	// Strip the /static/ prefix from the request path before passing to the file server
 	// This is necessary because the URL path includes /static/ but our embedded filesystem

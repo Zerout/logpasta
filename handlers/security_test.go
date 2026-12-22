@@ -12,7 +12,7 @@ import (
 	"github.com/Zerout/logpasta/store/test_sqlite"
 )
 
-func TestResponsesForbidContentSniffing(t *testing.T) {
+func TestResponsesSetSecurityHeaders(t *testing.T) {
 	t.Chdir("..")
 	ds := test_sqlite.New()
 	if err := ds.InsertEntry("12345678", "<script>alert(1)</script>"); err != nil {
@@ -45,6 +45,9 @@ func TestResponsesForbidContentSniffing(t *testing.T) {
 			if got, want := w.Header().Get("X-Content-Type-Options"), "nosniff"; got != want {
 				t.Errorf("X-Content-Type-Options=%q, want=%q", got, want)
 			}
+			if got, want := w.Header().Get("Referrer-Policy"), "no-referrer"; got != want {
+				t.Errorf("Referrer-Policy=%q, want=%q", got, want)
+			}
 		})
 	}
 }
@@ -76,6 +79,47 @@ func TestPastesCannotRunAsActiveContent(t *testing.T) {
 	}
 	if got, want := w.Body.String(), contents; got != want {
 		t.Errorf("body=%q, want=%q (pastes must be served unmodified)", got, want)
+	}
+}
+
+func TestPastesStayOutOfCachesAndSearchEngines(t *testing.T) {
+	ds := test_sqlite.New()
+	if err := ds.InsertEntry("12345678", "dummy entry"); err != nil {
+		t.Fatal(err)
+	}
+	s := defaultServer{
+		router:       http.NewServeMux(),
+		store:        ds,
+		maxCharLimit: MaxPasteCharacters,
+	}
+	s.routes()
+
+	w := httptest.NewRecorder()
+	s.Router().ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/12345678", nil))
+
+	if got, want := w.Code, http.StatusOK; got != want {
+		t.Fatalf("status=%d, want=%d", got, want)
+	}
+	if got, want := w.Header().Get("Cache-Control"), "no-store"; got != want {
+		t.Errorf("Cache-Control=%q, want=%q", got, want)
+	}
+	if got, want := w.Header().Get("X-Robots-Tag"), "noindex, nofollow"; got != want {
+		t.Errorf("X-Robots-Tag=%q, want=%q", got, want)
+	}
+}
+
+func TestEntryIdsCannotBeGuessed(t *testing.T) {
+	seen := map[string]bool{}
+	for range 1000 {
+		id := generateEntryId()
+		// At least 80 bits, with 62 possible characters in each position.
+		if len(id) < 14 {
+			t.Fatalf("ID %q has %d characters, want at least 14", id, len(id))
+		}
+		if seen[id] {
+			t.Fatalf("ID %q was generated twice", id)
+		}
+		seen[id] = true
 	}
 }
 
