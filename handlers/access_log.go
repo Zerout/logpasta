@@ -11,10 +11,10 @@ import (
 	gorilla "github.com/mtlynch/gorilla-handlers"
 )
 
-// pasteLink matches the path of a link to a paste. IDs have 16 characters, or 8
+// pasteLink matches the path of a link to a paste. IDs have 10 characters, or 8
 // in earlier versions. The path may continue after the ID, because a period that
 // someone copied along with a link doesn't make it any less secret.
-var pasteLink = regexp.MustCompile(`^/([0-9A-Za-z]{16}|[0-9A-Za-z]{8})(?:[^0-9A-Za-z]|$)`)
+var pasteLink = regexp.MustCompile(`^/([0-9A-Za-z]{10}|[0-9A-Za-z]{8})(?:[^0-9A-Za-z]|$)`)
 
 // AccessLogHandler logs every request to out in Apache Common Log Format, with
 // two differences from the library's own handler for that format:

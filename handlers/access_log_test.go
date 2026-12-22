@@ -15,7 +15,7 @@ import (
 
 func TestAccessLog(t *testing.T) {
 	ds := test_sqlite.New()
-	for _, id := range []string{"12345678", "abcdefghijklmnop"} {
+	for _, id := range []string{"12345678", "abcdefghij"} {
 		if err := ds.InsertEntry(id, "dummy entry"); err != nil {
 			t.Fatal(err)
 		}
@@ -49,8 +49,8 @@ func TestAccessLog(t *testing.T) {
 		{
 			description: "paste",
 			method:      http.MethodGet,
-			uri:         "/abcdefghijklmnop",
-			want:        `"GET /abcd*** HTTP/1.1" 200 `,
+			uri:         "/abcdefghij",
+			want:        `"GET /ab*** HTTP/1.1" 200 `,
 		},
 		{
 			description: "paste with a short ID from an earlier version",
@@ -61,20 +61,20 @@ func TestAccessLog(t *testing.T) {
 		{
 			description: "paste with an escaped ID and a query",
 			method:      http.MethodHead,
-			uri:         "/%61bcdefghijklmnop?abcdefghijklmnop",
-			want:        `"HEAD /abcd*** HTTP/1.1" 200 `,
+			uri:         "/%61bcdefghij?abcdefghij",
+			want:        `"HEAD /ab*** HTTP/1.1" 200 `,
 		},
 		{
 			description: "missing paste",
 			method:      http.MethodGet,
-			uri:         "/ABCDEFGHIJKLMNOP",
-			want:        `"GET /ABCD*** HTTP/1.1" 404 `,
+			uri:         "/ABCDEFGHIJ",
+			want:        `"GET /AB*** HTTP/1.1" 404 `,
 		},
 		{
 			description: "paste link with a period that someone copied along",
 			method:      http.MethodGet,
-			uri:         "/abcdefghijklmnop.",
-			want:        `"GET /abcd***. HTTP/1.1" 404 `,
+			uri:         "/abcdefghij.",
+			want:        `"GET /ab***. HTTP/1.1" 404 `,
 		},
 		{
 			description: "paste link with more path segments",
@@ -85,8 +85,8 @@ func TestAccessLog(t *testing.T) {
 		{
 			description: "paste link with the wrong method",
 			method:      http.MethodPost,
-			uri:         "/abcdefghijklmnop",
-			want:        `"POST /abcd*** HTTP/1.1" 405 `,
+			uri:         "/abcdefghij",
+			want:        `"POST /ab*** HTTP/1.1" 405 `,
 		},
 		{
 			description: "path that can't be a paste link",
@@ -128,6 +128,19 @@ func TestAccessLog(t *testing.T) {
 	}
 }
 
+// The log recognizes links by the length of their ID, so this test fails if new
+// IDs get a length that the log doesn't know.
+func TestAccessLogRecognizesNewLinks(t *testing.T) {
+	id := generateEntryId()
+	var out bytes.Buffer
+	req := httptest.NewRequest(http.MethodGet, "/"+id, nil)
+	AccessLogHandler(&out, http.NotFoundHandler()).ServeHTTP(httptest.NewRecorder(), req)
+
+	if got := out.String(); strings.Contains(got, id) || !strings.Contains(got, "***") {
+		t.Errorf("log line %q contains the complete link to the new paste %s", got, id)
+	}
+}
+
 func TestStorageErrorsDoNotLogPasteLinks(t *testing.T) {
 	var out bytes.Buffer
 	previous := log.Writer()
@@ -139,10 +152,10 @@ func TestStorageErrorsDoNotLogPasteLinks(t *testing.T) {
 		router: http.NewServeMux(),
 	}
 	s.routes()
-	req := httptest.NewRequest(http.MethodGet, "/abcdefghijklmnop", nil)
+	req := httptest.NewRequest(http.MethodGet, "/abcdefghij", nil)
 	AccessLogHandler(&out, s.Router()).ServeHTTP(httptest.NewRecorder(), req)
 
-	if got := out.String(); !strings.Contains(got, "database unavailable") || strings.Contains(got, "abcde") {
+	if got := out.String(); !strings.Contains(got, "database unavailable") || strings.Contains(got, "abcd") {
 		t.Errorf("want the error without the paste's ID, got %q", got)
 	}
 }
