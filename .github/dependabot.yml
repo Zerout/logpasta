@@ -1,0 +1,60 @@
+# Dependabot opens pull requests for new versions of the software that LogPasta
+# is built from. CI tests each pull request, and nothing is merged by itself.
+#
+# To keep the number of pull requests low, it checks once a month and puts
+# smaller updates of the same kind into one pull request. It skips versions that
+# are less than a week old, so that others can notice broken or malicious
+# releases first. None of this delays updates that fix a known vulnerability.
+#
+# Dependabot doesn't update these, so check them by hand:
+# - Litestream (litestream_version in the Dockerfile)
+# - The Go version in go.mod and ci.yml
+# - Playwright (see below)
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      github-actions:
+        update-types: [minor, patch]
+
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      go-modules:
+        update-types: [minor, patch]
+
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      docker-images:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    ignore:
+      # Must have the same version as the Playwright image in
+      # e2e/docker-compose.yml, so update both together by hand.
+      - dependency-name: "@playwright/test"
+    groups:
+      # These two only work together.
+      eslint:
+        patterns: [eslint, "@eslint/js"]
+      npm-packages:
+        update-types: [minor, patch]

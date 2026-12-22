@@ -316,3 +316,7 @@ LogPasta is easy to deploy to cloud services. Here are some places it works well
 ## Further reading
 
 - ["How Litestream Eliminated My Database Server for $0.03/month"](https://mtlynch.io/litestream/): Explains the motivation behind the original LogPaste
+
+## Contributing
+
+Bug reports and pull requests are welcome; see [how to contribute](CONTRIBUTING.md). Please [report security problems privately](SECURITY.md).
