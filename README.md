@@ -27,7 +27,7 @@ PORT=3001 go run ./cmd/logpasta
 
 ### From release binaries
 
-Releases from 0.4.4 onwards include the LogPasta server for Linux on amd64, arm64 and armv7, as a single static binary, and a `SHA256SUMS` file for verifying your download. (Earlier binaries serve their homepage only when started next to the `views/` directory from the source tree.)
+Releases from 0.4.4 onwards include the LogPasta server for Linux on amd64, arm64 and armv7, as a single static binary, and a `SHA256SUMS` file for verifying your download. (Earlier binaries serve their homepage only when started next to the `views/` directory from the source tree.) The archives also contain the license texts of LogPasta and of the code it includes. In the Docker image, you'll find those in `/app/licenses`.
 
 ```bash
 VERSION=0.4.4

@@ -1,0 +1,110 @@
+#!/usr/bin/env bash
+
+# Collects the license texts of the third-party code in a Go binary into one
+# file, because most licenses require that their text accompanies the binary.
+#
+# Usage: collect-licenses BINARY OUTPUT_FILE [LICENSE_FILE]...
+#
+# The binary itself lists the Go modules it contains. For other code in it, pass
+# the license files, each from a folder that is named after the component.
+#
+# Fails if a license text is missing.
+
+# Exit on first failure.
+set -e
+
+# Exit on unset variable.
+set -u
+
+# Fail when piped commands fail.
+set -o pipefail
+
+BINARY="$(realpath "$1")"
+readonly BINARY
+OUTPUT_FILE="$(realpath "$2")"
+readonly OUTPUT_FILE
+shift 2
+
+# Many components share the same license text, so list each text only once,
+# together with the names of its components. The keys are checksums of the texts.
+declare -A TEXT_FILES
+declare -A TEXT_COMPONENTS
+TEXT_ORDER=()
+
+add_license() {
+  local component="$1"
+  local file="$2"
+
+  if [[ ! -s "${file}" ]]; then
+    echo "No license text for ${component} at ${file}" >&2
+    exit 1
+  fi
+
+  local checksum
+  checksum="$(sha256sum < "${file}")"
+  if [[ -z "${TEXT_FILES[${checksum}]:-}" ]]; then
+    TEXT_FILES["${checksum}"]="${file}"
+    TEXT_COMPONENTS["${checksum}"]=""
+    TEXT_ORDER+=("${checksum}")
+  fi
+  TEXT_COMPONENTS["${checksum}"]+="  ${component}"$'\n'
+}
+
+for file in "$@"; do
+  file="$(realpath "${file}")"
+  add_license "$(basename "$(dirname "${file}")")" "${file}"
+done
+
+add_license "Go standard library and runtime" "$(go env GOROOT)/LICENSE"
+
+# Statically linked binaries that use cgo contain parts of the GNU C Library.
+if grep --quiet --text GLIBC_TUNABLES "${BINARY}"; then
+  add_license "GNU C Library, source code: https://sourceware.org/git/glibc.git" \
+    /usr/share/doc/libc6-dev/copyright
+  add_license "GNU C Library" /usr/share/common-licenses/LGPL-2.1
+fi
+
+# A line that starts with "=>" names the replacement of the module above it.
+MODULES="$(go version -m "${BINARY}" | awk '
+  $1 == "dep" { count++; module[count] = $2 "@" $3 }
+  $1 == "=>" { module[count] = $2 "@" $3 }
+  END { for (i = 1; i <= count; i++) print module[i] }
+')"
+readonly MODULES
+
+# Look up the modules outside of any Go module, as its go.mod could interfere.
+cd "$(mktemp -d)"
+xargs go mod download <<< "${MODULES}"
+MODULE_FOLDERS="$(xargs go list -m -f '{{.Path}} {{.Version}} {{.Dir}}' <<< "${MODULES}")"
+readonly MODULE_FOLDERS
+
+while read -r path version folder; do
+  # Modules can contain code from others, with its own license in a subfolder.
+  files="$(find "${folder}" -type f \
+    -regextype posix-extended \
+    -iregex '.*/((un)?licen[cs]e|copying|copyright|notice)([-._][^/]*)?' \
+    -not -iregex '.*\.(go|s|c|h|js|json|html|tmpl|sh|py|ya?ml)' \
+    -not -path '*/testdata/*' \
+    | sort)"
+  if ! grep --quiet --extended-regexp "^${folder}/[^/]+$" <<< "${files}"; then
+    echo "No license file in ${path} ${version}" >&2
+    exit 1
+  fi
+  while read -r file; do
+    subfolder="$(dirname "${file#"${folder}"}")"
+    add_license "${path}${subfolder%/} ${version}" "${file}"
+  done <<< "${files}"
+done <<< "${MODULE_FOLDERS}"
+
+{
+  echo "$(basename "${BINARY}") contains code from the components below, under these licenses."
+  for checksum in "${TEXT_ORDER[@]}"; do
+    printf '\n%s\n\n' "================================================================================"
+    printf 'Applies to:\n\n%s\n' "${TEXT_COMPONENTS[${checksum}]}"
+    printf '%s\n\n' "--------------------------------------------------------------------------------"
+    cat "${TEXT_FILES[${checksum}]}"
+    echo
+  done
+} > "${OUTPUT_FILE}"
+
+echo "Wrote ${#TEXT_ORDER[@]} license texts to ${OUTPUT_FILE}" >&2

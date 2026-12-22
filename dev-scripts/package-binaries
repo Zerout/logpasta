@@ -44,6 +44,6 @@ for d in ./*_*; do
     --create \
     --gzip \
     --file="${OUTPUT_DIR}/logpasta-v${VERSION}-${OS}-${ARCH}.tar.gz" \
-    logpasta
+    logpasta LICENSE THIRD_PARTY_LICENSES.txt
   popd
 done
