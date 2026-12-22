@@ -1,13 +1,15 @@
 package sqlite
 
 import (
+	"context"
 	"database/sql"
+	"database/sql/driver"
 	"log"
 	"os"
 	"path/filepath"
 	"time"
 
-	_ "github.com/mattn/go-sqlite3"
+	"github.com/mattn/go-sqlite3"
 
 	"github.com/Zerout/logpasta/store"
 )
@@ -31,22 +33,20 @@ func New(path string) store.Store {
 
 func NewWithOptions(path string, opts Options) store.Store {
 	ensureDirExists(filepath.Dir(path))
-	ctx, err := sql.Open("sqlite3", path)
-	if err != nil {
-		log.Fatalln(err)
-	}
 
-	pragmas := `
--- Apply Litestream recommendations: https://litestream.io/tips/
+	// Apply Litestream recommendations: https://litestream.io/tips/
+	connectionPragmas := `
 PRAGMA busy_timeout = 5000;
-PRAGMA synchronous = NORMAL;
-PRAGMA journal_mode = WAL;`
+PRAGMA synchronous = NORMAL;`
 	if opts.ExternalCheckpoints {
-		pragmas += `
+		connectionPragmas += `
 PRAGMA wal_autocheckpoint = 0;`
 	}
-	if _, err := ctx.Exec(pragmas); err != nil {
-		log.Fatalf("failed to set pragmas: %v", err)
+	ctx := sql.OpenDB(connector{path: path, pragmas: connectionPragmas})
+
+	// Unlike the settings above, SQLite stores this one in the database file.
+	if _, err := ctx.Exec("PRAGMA journal_mode = WAL;"); err != nil {
+		log.Fatalf("failed to open the database: %v. User ID %d needs write access to %s and its folder", err, os.Getuid(), path)
 	}
 
 	if !opts.ExternalCheckpoints {
@@ -63,6 +63,28 @@ PRAGMA wal_autocheckpoint = 0;`
 	return &db{
 		ctx: ctx,
 	}
+}
+
+// connector opens connections to a SQLite database. The database/sql package
+// opens several of them when requests overlap, and SQLite forgets most settings
+// when a connection closes, so each new connection has to apply them itself.
+type connector struct {
+	path    string
+	pragmas string
+}
+
+func (c connector) Connect(context.Context) (driver.Conn, error) {
+	d := sqlite3.SQLiteDriver{
+		ConnectHook: func(conn *sqlite3.SQLiteConn) error {
+			_, err := conn.Exec(c.pragmas, nil)
+			return err
+		},
+	}
+	return d.Open(c.path)
+}
+
+func (c connector) Driver() driver.Driver {
+	return &sqlite3.SQLiteDriver{}
 }
 
 func (d db) GetEntry(id string) (string, error) {

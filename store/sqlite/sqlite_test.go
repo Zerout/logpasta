@@ -1,6 +1,7 @@
 package sqlite
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"os"
@@ -58,6 +59,54 @@ func TestLitestreamModeLeavesCheckpointsToLitestream(t *testing.T) {
 
 	if got := walSize(t, dbPath); got < 10*mib {
 		t.Fatalf("write-ahead log is %d bytes, want it left for Litestream to checkpoint (>10 MiB)", got)
+	}
+}
+
+func TestEveryConnectionGetsTheSameSettings(t *testing.T) {
+	for _, tt := range []struct {
+		description        string
+		options            Options
+		autocheckpointWant int
+	}{
+		{
+			description:        "with Litestream",
+			options:            Options{ExternalCheckpoints: true},
+			autocheckpointWant: 0,
+		},
+		{
+			description:        "without Litestream",
+			options:            Options{},
+			autocheckpointWant: 1000, // SQLite's default.
+		},
+	} {
+		t.Run(tt.description, func(t *testing.T) {
+			s := NewWithOptions(filepath.Join(t.TempDir(), "store.db"), tt.options).(*db)
+			defer s.Close()
+
+			// Keep each connection open, so that the pool has to open the next.
+			for i := 1; i <= 3; i++ {
+				conn, err := s.ctx.Conn(context.Background())
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer conn.Close()
+
+				for pragma, want := range map[string]string{
+					"wal_autocheckpoint": fmt.Sprint(tt.autocheckpointWant),
+					"busy_timeout":       "5000",
+					"synchronous":        "1", // NORMAL.
+					"journal_mode":       "wal",
+				} {
+					var got string
+					if err := conn.QueryRowContext(context.Background(), "PRAGMA "+pragma).Scan(&got); err != nil {
+						t.Fatal(err)
+					}
+					if got != want {
+						t.Errorf("connection %d: %s=%s, want=%s", i, pragma, got, want)
+					}
+				}
+			}
+		})
 	}
 }
 
