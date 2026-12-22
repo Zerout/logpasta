@@ -306,13 +306,6 @@ Then use `logpasta` as the image name in the examples above. You can adjust the 
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
 | `litestream_version` | Version of [Litestream](https://litestream.io/) to build for data replication. 0.5.x can restore 0.3.x backups but writes new backups in the LTX format. | `v0.5.21`     |
 
-## Deployment
-
-LogPasta is easy to deploy to cloud services. Here are some places it works well:
-
-- [Heroku](docs/deployment/heroku.md)
-- [Google Cloud Run](docs/deployment/cloud-run.md)
-
 ## Further reading
 
 - ["How Litestream Eliminated My Database Server for $0.03/month"](https://mtlynch.io/litestream/): Explains the motivation behind the original LogPaste
