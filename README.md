@@ -200,7 +200,7 @@ Anyone who knows a paste's URL can read it, and logs often contain secrets, so t
 - **Make the proxy the only way in.** Ports published with `docker run -p` bypass host firewalls such as UFW. If your proxy runs on the same host, publish the port on loopback only (`-p 127.0.0.1:3001:3001`), or put both containers on one Docker network and don't publish the port at all.
 - **Tell LogPasta about the proxy.** Set `LP_BEHIND_PROXY=y` so logs and rate limits use real client IPs instead of the proxy's. Then make the proxy report the client IP in a header it always sets itself, and name that header in `LP_CLIENT_IP_HEADER`: with nginx, add `proxy_set_header X-Real-IP $remote_addr;` and set `LP_CLIENT_IP_HEADER=X-Real-IP`. Without `LP_CLIENT_IP_HEADER`, your proxy must add `X-Forwarded-For` to every request, or clients can pretend to be someone else.
 - **Keep your data.** Mount a volume on `/app/data` or set up Litestream (`DB_REPLICA_URL`). Otherwise, removing or recreating the container, for example to upgrade it, deletes every paste.
-- **Limit uploads.** Uploads are unlimited by default and kept forever. Use `-perminutelimit`, or rate-limit in your proxy as in the example below.
+- **Limit uploads.** Uploads are unlimited by default and kept forever. Use `-perminutelimit`, or rate-limit in your proxy as in the example below. LogPasta also limits how many pastes are uploaded and downloaded at the same time (`-maxtransfers`), so that slow clients can't use up the server's memory.
 - **Stop it gracefully.** Use `docker stop` (not `docker kill` or `docker rm -f`), so that with Litestream the newest pastes are synced to your bucket before the container exits.
 - **Stay up to date.** Pull new images with `docker pull zeroutin/logpasta` and recreate the container. If you build the image yourself, rebuild regularly with `docker build --pull` to pick up security fixes in the base image.
 
@@ -269,14 +269,15 @@ LogPasta uses the same database file, flags, and environment variables as LogPas
 
 ### Command-line flags
 
-| Flag              | Meaning                                                                                             | Default Value                                          |
-| ----------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| `-title`          | Title to display on homepage                                                                        | `"LogPasta"`                                           |
-| `-subtitle`       | Subtitle to display on homepage                                                                     | `"A minimalist, open-source debug log upload service"` |
-| `-footer`         | Footer to display on homepage (may include HTML)                                                    |                                                        |
-| `-showdocs`       | Whether to display usage documentation on homepage                                                  | `true`                                                 |
-| `-perminutelimit` | Uploads an IP may make in a burst; it then regains one per minute (IPv6 clients are grouped by /64) | `0` (no limit)                                         |
-| `-maxsize`        | Max file size users can upload                                                                      | `2` (2 MiB)                                            |
+| Flag              | Meaning                                                                                                                                                                                                                                                   | Default Value                                          |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `-title`          | Title to display on homepage                                                                                                                                                                                                                              | `"LogPasta"`                                           |
+| `-subtitle`       | Subtitle to display on homepage                                                                                                                                                                                                                           | `"A minimalist, open-source debug log upload service"` |
+| `-footer`         | Footer to display on homepage (may include HTML)                                                                                                                                                                                                          |                                                        |
+| `-showdocs`       | Whether to display usage documentation on homepage                                                                                                                                                                                                        | `true`                                                 |
+| `-perminutelimit` | Uploads an IP may make in a burst; it then regains one per minute (IPv6 clients are grouped by /64)                                                                                                                                                       | `0` (no limit)                                         |
+| `-maxsize`        | Max file size users can upload                                                                                                                                                                                                                            | `2` (2 MiB)                                            |
+| `-maxtransfers`   | Pastes that can be uploaded and downloaded at the same time. Each IP may use a quarter of these, and other requests wait up to 30 seconds for their turn. Each paste can need a few times its size in memory, so lower this if you raise `-maxsize` a lot | `32` (`0` for no limit)                                |
 
 ### Docker environment variables
 

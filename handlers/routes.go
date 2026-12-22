@@ -14,9 +14,9 @@ func (s *defaultServer) routes() {
 	s.router.HandleFunc("GET /favicon.ico", notFound())
 	s.router.Handle("GET /static/", GetStaticFilesHandler())
 	s.router.Handle("GET /static/js/logpaste.js", legacyEmbedScriptHandler())
-	s.router.HandleFunc("GET /{id}", s.pasteGet())
+	s.router.Handle("GET /{id}", s.transfers.Limit(s.pasteGet()))
 	s.router.HandleFunc("OPTIONS /{$}", s.pasteOptions())
-	s.router.Handle("PUT /{$}", s.ipRateLimiter.Limit(s.pastePut()))
-	s.router.Handle("POST /{$}", s.ipRateLimiter.Limit(s.pastePost()))
+	s.router.Handle("PUT /{$}", s.ipRateLimiter.Limit(s.transfers.Limit(s.pastePut())))
+	s.router.Handle("POST /{$}", s.ipRateLimiter.Limit(s.transfers.Limit(s.pastePost())))
 	s.router.HandleFunc("GET /{$}", s.serveIndexPage())
 }
