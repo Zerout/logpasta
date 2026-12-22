@@ -38,29 +38,29 @@ func TestOptionWarnings(t *testing.T) {
 			description:    "negative upload limit",
 			perMinuteLimit: -5,
 			maxPasteMiB:    2,
-			want:           []string{"-perminutelimit is -5"},
+			want:           []string{"upload limit is -5"},
 		},
 		{
 			description: "zero paste size",
 			maxPasteMiB: 0,
-			want:        []string{"-maxsize is 0"},
+			want:        []string{"paste size is 0 MiB"},
 		},
 		{
 			description: "negative paste size",
 			maxPasteMiB: -1,
-			want:        []string{"-maxsize is -1"},
+			want:        []string{"paste size is -1 MiB"},
 		},
 		{
 			description: "paste size that overflows when converted to bytes",
 			maxPasteMiB: 99999999999999,
-			want:        []string{"-maxsize is 99999999999999"},
+			want:        []string{"paste size is 99999999999999 MiB"},
 		},
 		{
 			description:    "several mistakes",
 			ignored:        []string{"typo"},
 			perMinuteLimit: -1,
 			maxPasteMiB:    -1,
-			want:           []string{`"typo"`, "-perminutelimit is -1", "-maxsize is -1"},
+			want:           []string{`"typo"`, "upload limit is -1", "paste size is -1 MiB"},
 		},
 	} {
 		t.Run(tt.description, func(t *testing.T) {

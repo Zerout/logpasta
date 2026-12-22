@@ -18,16 +18,16 @@ func optionWarnings(ignored []string, perMinuteLimit int, maxPasteMiB int64) []s
 		// includes the "false" in "-showdocs false", so a mistake like that can
 		// silently turn off the upload limit that follows it.
 		warnings = append(warnings, fmt.Sprintf(
-			"ignoring these command-line arguments: %s. Write on/off options with an equals sign, such as -showdocs=false",
+			"ignoring these command-line arguments: %s. Use environment variables, such as LP_SHOW_DOCS=false, or write on/off flags with an equals sign, as in -showdocs=false",
 			quoteAll(ignored)))
 	}
 	if perMinuteLimit < 0 {
 		warnings = append(warnings, fmt.Sprintf(
-			"-perminutelimit is %d, so every upload will be rejected. Use 0 for no limit", perMinuteLimit))
+			"the upload limit is %d, so every upload will be rejected. Set LP_PER_MINUTE_LIMIT to 0 for no limit", perMinuteLimit))
 	}
 	if maxPasteMiB < 1 || maxPasteMiB > math.MaxInt64/bytesPerMiB {
 		warnings = append(warnings, fmt.Sprintf(
-			"-maxsize is %d, so every upload will be rejected. Use a size of 1 (MiB) or more", maxPasteMiB))
+			"the maximum paste size is %d MiB, so every upload will be rejected. Set LP_MAX_SIZE to 1 or more", maxPasteMiB))
 	}
 	return warnings
 }
