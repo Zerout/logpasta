@@ -87,6 +87,47 @@ docker run \
   zeroutin/logpasta
 ```
 
+### From Docker Compose
+
+For a permanent installation, use [Docker Compose](https://docs.docker.com/compose/). With the setup below, LogPasta runs as an ordinary user instead of root, can write only to its data folder, and can use at most 512 MB of memory. Save it as `compose.yaml`:
+
+```yaml
+services:
+  logpasta:
+    image: zeroutin/logpasta:0.4.4
+    user: "10001:10001" # Any number that no account on your server uses.
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    restart: unless-stopped
+    ports: ["127.0.0.1:3001:3001"]
+    volumes: ["./data:/app/data"]
+    command: ["-perminutelimit=10"]
+```
+
+Give the data folder to that user before the first start. Nobody else can read it then, which matters because logs often contain secrets:
+
+```bash
+mkdir -p data
+sudo chown -R 10001:10001 data
+sudo chmod 700 data
+docker compose up -d
+```
+
+To switch from a container that you started with `docker run`:
+
+1. Check that its data is in a folder on your server. This command prints the folder. If it prints nothing, removing the container deletes all pastes.
+
+   ```bash
+   docker inspect -f '{{range .Mounts}}{{.Source}}{{end}}' logpasta
+   ```
+
+2. Stop and remove the container with `docker stop logpasta` and `docker rm logpasta`.
+3. Use the folder under `volumes` and in the commands above, and add your own flags to `command` and your variables to an `environment` section.
+
+This setup accepts connections only from the server itself. To make LogPasta available to others, put a reverse proxy in front of it, as described in [Securing your deployment](#securing-your-deployment).
+
 ### From Docker + cloud data replication
 
 If you specify settings for an S3 bucket, LogPasta will use [Litestream](https://litestream.io/) to automatically replicate your data to S3.
@@ -203,33 +244,28 @@ Anyone who knows a paste's URL can read it, and logs often contain secrets, so t
 - **Limit uploads.** Uploads are unlimited by default and kept forever. Use `-perminutelimit`, or rate-limit in your proxy as in the example below.
 - **Stop it gracefully.** Use `docker stop` (not `docker kill` or `docker rm -f`), so that with Litestream the newest pastes are synced to your bucket before the container exits.
 - **Stay up to date.** Pull new images with `docker pull zeroutin/logpasta` and recreate the container. If you build the image yourself, rebuild regularly with `docker build --pull` to pick up security fixes in the base image.
+- **Don't run it as root.** The Docker image starts LogPasta as root inside the container unless you choose another user, as the [Docker Compose setup](#from-docker-compose) does.
 
-For example, behind nginx on the same host:
+For example, to run LogPasta behind nginx on the same host, add this to the `logpasta` service in the [Docker Compose setup](#from-docker-compose):
 
-```bash
-docker run \
-  --detach \
-  --restart unless-stopped \
-  --memory 512m \
-  --security-opt no-new-privileges \
-  -e "PORT=3001" \
-  -e "LP_BEHIND_PROXY=y" \
-  -e "LP_CLIENT_IP_HEADER=X-Real-IP" \
-  -p 127.0.0.1:3001:3001/tcp \
-  --volume "${PWD}/data:/app/data" \
-  --name logpasta \
-  zeroutin/logpasta \
-  -perminutelimit 10
+```yaml
+environment:
+  LP_BEHIND_PROXY: "y"
+  LP_CLIENT_IP_HEADER: X-Real-IP
 ```
 
+Then configure nginx:
+
 ```nginx
-# In the http {} block: let each client IP upload 10 pastes per minute.
+# In the http {} block: let each client IP upload 10 pastes per minute, and use
+# 20 connections at the same time.
 map $request_method $logpasta_upload_client {
     default "";
     POST    $binary_remote_addr;
     PUT     $binary_remote_addr;
 }
 limit_req_zone $logpasta_upload_client zone=logpasta_uploads:10m rate=10r/m;
+limit_conn_zone $binary_remote_addr zone=logpasta_connections:10m;
 
 server {
     # ... your listen, server_name and TLS settings ...
@@ -247,6 +283,8 @@ server {
         client_max_body_size 3m;
         limit_req zone=logpasta_uploads burst=10 nodelay;
         limit_req_status 429;
+        limit_conn logpasta_connections 20;
+        limit_conn_status 429;
     }
 }
 ```
