@@ -6,7 +6,7 @@
 
 A minimalist web service for uploading and sharing log files.
 
-LogPasta is a fork of [LogPaste](https://github.com/mtlynch/logpaste) by Michael Lynch.
+LogPasta is a fork of [LogPaste](https://github.com/mtlynch/logpaste) by Michael Lynch. The article [How Litestream Eliminated My Database Server for $0.03/month](https://mtlynch.io/litestream/) explains the idea behind it.
 
 ## Features
 
@@ -30,7 +30,7 @@ PORT=3001 go run ./cmd/logpasta
 Releases from 0.4.4 onwards include the LogPasta server for Linux on amd64, arm64 and armv7, as a single static binary, and a `SHA256SUMS` file for verifying your download. (Earlier binaries serve their homepage only when started next to the `views/` directory from the source tree.) The archives also contain the license texts of LogPasta and of the code it includes. In the Docker image, you'll find those in `/app/licenses`.
 
 ```bash
-VERSION=0.4.4
+VERSION=0.4.5
 ARCH=amd64 # or arm64, armv7
 
 curl -fLO "https://github.com/Zerout/logpasta/releases/download/${VERSION}/logpasta-v${VERSION}-linux-${ARCH}.tar.gz"
@@ -41,7 +41,7 @@ tar -xzf "logpasta-v${VERSION}-linux-${ARCH}.tar.gz"
 PORT=3001 ./logpasta
 ```
 
-LogPasta stores pastes in `data/store.db`, relative to the directory you start it from, so always start it from the same directory, and back up `data/` or replicate it as described below. The [command-line flags](#command-line-flags) work the same as with Docker, as do `PORT`, `LP_BEHIND_PROXY` and `LP_CLIENT_IP_HEADER`. Before exposing LogPasta to the internet, read [Securing your deployment](#securing-your-deployment).
+LogPasta stores pastes in `data/store.db`, relative to the directory you start it from, so always start it from the same directory, and back up `data/` or replicate it as described below. The [settings](#settings) are the same environment variables as with Docker. Before exposing LogPasta to the internet, read [Securing your deployment](#securing-your-deployment).
 
 #### Replicating data without Docker
 
@@ -113,11 +113,11 @@ docker run \
   --security-opt no-new-privileges \
   --memory 512m \
   -e "PORT=3001" \
+  -e "LP_PER_MINUTE_LIMIT=10" \
   -p 127.0.0.1:3001:3001/tcp \
   --volume "${PWD}/data:/app/data" \
   --name logpasta \
-  zeroutin/logpasta \
-  -perminutelimit 10
+  zeroutin/logpasta:0.4.5
 ```
 
 If you prefer [Docker Compose](https://docs.docker.com/compose/), save the same setup as `compose.yaml` instead, and start it with `docker compose up -d`:
@@ -125,7 +125,7 @@ If you prefer [Docker Compose](https://docs.docker.com/compose/), save the same 
 ```yaml
 services:
   logpasta:
-    image: zeroutin/logpasta:0.4.4
+    image: zeroutin/logpasta:0.4.5
     container_name: logpasta
     user: "10001:10001"
     read_only: true
@@ -135,11 +135,11 @@ services:
     restart: unless-stopped
     environment:
       PORT: "3001"
+      LP_PER_MINUTE_LIMIT: "10"
       # Is there a reverse proxy in front? Then add the variables from the
       # section "Behind a reverse proxy".
     ports: ["127.0.0.1:3001:3001"]
     volumes: ["./data:/app/data"]
-    command: ["-perminutelimit=10"]
 ```
 
 Either way, LogPasta accepts connections only from the server itself. To make it available to others, put a reverse proxy in front of it, and tell LogPasta about the proxy, as explained in [Behind a reverse proxy](#behind-a-reverse-proxy).
@@ -153,7 +153,7 @@ To switch from a container that runs as root:
    ```
 
 2. Stop and remove the container with `docker stop logpasta` and `docker rm logpasta`.
-3. Follow the steps above with that folder, and add the flags and environment variables that you used before.
+3. Follow the steps above with that folder, and add the [settings](#settings) that you used before.
 
 ### From Docker + cloud data replication
 
@@ -200,7 +200,7 @@ If you use `DB_REPLICA_URL`:
    ```
 
 2. Back up the local `/app/data` directory, and keep the old image (`zeroutin/logpasta:0.4.1`) and existing remote backup objects until you have verified the new backup.
-3. Pull `zeroutin/logpasta:0.4.4` and recreate the container with the same `DB_REPLICA_URL`, `LITESTREAM_*` environment variables, and data volume. With S3, make sure `LITESTREAM_REGION` matches your bucket's region.
+3. Pull `zeroutin/logpasta:0.4.5` and recreate the container with the same `DB_REPLICA_URL`, `LITESTREAM_*` environment variables, and data volume. With S3, make sure `LITESTREAM_REGION` matches your bucket's region.
 4. Check the container logs. Startup should show `litestream version=v0.5.21`, and new backup files will appear under `ltx/` alongside the existing `generations/` directory in your bucket. If the local database is missing, LogPasta restores the newest backup. With S3, that is the newest of the v0.3 and v0.5 backups; with other replica types, it is the newest v0.5 backup, or the newest v0.3 backup if there is no v0.5 backup yet.
 5. Test a restore into a temporary directory before relying on the new backup:
 
@@ -215,7 +215,7 @@ If you use `DB_REPLICA_URL`:
      -e "LITESTREAM_SECRET_ACCESS_KEY=${LITESTREAM_SECRET_ACCESS_KEY}" \
      -e "LITESTREAM_REGION=${LITESTREAM_REGION}" \
      -v /tmp/logpasta-restore:/tmp/restore \
-     zeroutin/logpasta:0.4.4 \
+     zeroutin/logpasta:0.4.5 \
      restore -integrity-check quick -o /tmp/restore/store.db /app/data/store.db
    ```
 
@@ -237,7 +237,7 @@ mkdir -p /tmp/logpasta-restore
 docker run --rm \
   --entrypoint /app/litestream-legacy \
   -v /tmp/logpasta-restore:/tmp/restore \
-  zeroutin/logpasta:0.4.4 \
+  zeroutin/logpasta:0.4.5 \
   restore -o /tmp/restore/store-v0.3.db "${DB_REPLICA_URL}"
 ```
 
@@ -245,20 +245,22 @@ For Google Cloud Storage, write the replica URL as `gcs://` here, which is what 
 
 ### With custom site settings
 
-LogPasta offers some options to customize the text for your site. Here's an example that uses a custom title, subtitle, and footer:
+You can customize your site with environment variables. Here's an example that uses a custom title, subtitle, and footer:
 
 ```bash
 docker run \
   -e "PORT=3001" \
+  -e "LP_TITLE=My Cool Log Pasting Service" \
+  -e "LP_SUBTITLE=Upload all your logs for FooBar here" \
+  -e "LP_FOOTER=<h2>Notice</h2><p>Only cool users can share logs here.</p>" \
+  -e "LP_SHOW_DOCS=false" \
+  -e "LP_PER_MINUTE_LIMIT=5" \
   -p 3001:3001/tcp \
   --name logpasta \
-  zeroutin/logpasta \
-  -title 'My Cool Log Pasting Service' \
-  -subtitle 'Upload all your logs for FooBar here' \
-  -footer '<h2>Notice</h2><p>Only cool users can share logs here.</p>' \
-  -showdocs=false \
-  -perminutelimit 5
+  zeroutin/logpasta:0.4.5
 ```
+
+With Docker Compose, set the same variables under `environment`. [Settings](#settings) lists all of them.
 
 ## Securing your deployment
 
@@ -267,10 +269,11 @@ Anyone who knows a paste's URL can read it, and logs often contain secrets, so t
 - **Serve it over HTTPS.** LogPasta itself only speaks plain HTTP. Put a reverse proxy that handles TLS, such as nginx or Caddy, in front of it.
 - **Make the proxy the only way in.** Ports published with `docker run -p` bypass host firewalls such as UFW. If your proxy runs on the same host, publish the port on loopback only (`-p 127.0.0.1:3001:3001`), or put both containers on one Docker network and don't publish the port at all.
 - **Tell LogPasta about the proxy.** Otherwise, the log and the upload limit can't tell visitors apart. [Behind a reverse proxy](#behind-a-reverse-proxy) explains what to set for which proxy.
+- **Protect your proxy's logs too.** Anyone who knows a paste's link can read it. LogPasta shortens these links in its own log, but reverse proxies such as nginx log them in full.
 - **Keep your data.** Mount a volume on `/app/data` or set up Litestream (`DB_REPLICA_URL`). Otherwise, removing or recreating the container, for example to upgrade it, deletes every paste.
-- **Limit uploads.** Uploads are unlimited by default and kept forever. Use `-perminutelimit`, or rate-limit in your proxy as in the example below.
+- **Limit uploads.** Uploads are unlimited by default and kept forever. Use `LP_PER_MINUTE_LIMIT`, or rate-limit in your proxy as in the example below.
 - **Stop it gracefully.** Use `docker stop` (not `docker kill` or `docker rm -f`), so that with Litestream the newest pastes are synced to your bucket before the container exits.
-- **Stay up to date.** Pull new images with `docker pull zeroutin/logpasta` and recreate the container. With Docker Compose, change the version in `compose.yaml` and run `docker compose up -d`. If you build the image yourself, rebuild regularly with `docker build --pull` to pick up security fixes in the base image.
+- **Stay up to date.** For a new version, change the version number in your `docker run` command, and stop, remove and start the container. With Docker Compose, change it in `compose.yaml` and run `docker compose up -d`. If you build the image yourself, rebuild regularly with `docker build --pull` to pick up security fixes in the base image.
 - **Don't run it as root.** The Docker image starts LogPasta as root inside the container unless you choose another user. The [setup without root](#from-docker-without-root) explains how.
 
 ### Behind a reverse proxy
@@ -317,11 +320,11 @@ docker run \
   -e "PORT=3001" \
   -e "LP_BEHIND_PROXY=y" \
   -e "LP_CLIENT_IP_HEADER=X-Real-IP" \
+  -e "LP_PER_MINUTE_LIMIT=10" \
   -p 127.0.0.1:3001:3001/tcp \
   --volume "${PWD}/data:/app/data" \
   --name logpasta \
-  zeroutin/logpasta \
-  -perminutelimit 10
+  zeroutin/logpasta:0.4.5
 ```
 
 With Docker Compose, set them under `environment` instead:
@@ -331,6 +334,7 @@ environment:
   PORT: "3001"
   LP_BEHIND_PROXY: "y"
   LP_CLIENT_IP_HEADER: X-Real-IP
+  LP_PER_MINUTE_LIMIT: "10"
 ```
 
 This is the matching configuration for nginx:
@@ -358,7 +362,7 @@ server {
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
 
-        # LogPasta accepts pastes up to 2 MiB by default (-maxsize).
+        # LogPasta accepts pastes up to 2 MiB by default (LP_MAX_SIZE).
         client_max_body_size 3m;
         limit_req zone=logpasta_uploads burst=10 nodelay;
         limit_req_status 429;
@@ -372,12 +376,13 @@ server {
 
 LogPasta uses the same database file, flags, and environment variables as LogPaste 0.3.5, so you can switch images without converting your SQLite database. LogPasta 0.4.2 and later use Litestream 0.5, so new backups are written in the newer LTX format. LogPasta 0.4.3 and later restore backups made by LogPaste's Litestream 0.3.x from every replica type; see [Upgrading Litestream replication](#upgrading-litestream-replication). Changes you might notice:
 
-- The default site title is "LogPasta". Set `-title` to choose your own.
-- HTML in `-title` and `-subtitle` is shown as text. `-footer` still accepts HTML.
-- The homepage only loads scripts, styles, and images from your own server, and other sites can't embed it in a frame. Parts of a custom `-footer` that use inline `style` attributes or external images or scripts won't display.
-- With `LP_BEHIND_PROXY`, the client IP comes from the last `X-Forwarded-For` entry instead of the first (which clients can forge), or from `LP_CLIENT_IP_HEADER` if you set it. On some hosting platforms the last entry is the platform's own address, so set `LP_CLIENT_IP_HEADER` to the client-IP header the platform provides, or to the one your first proxy sets if you run several in a row, such as Cloudflare in front of nginx. On Google Cloud Run there's no such header, so don't rely on `-perminutelimit` there.
+- Each flag now has an [environment variable](#environment-variables), such as `LP_TITLE` for `-title`. The flags keep working.
+- The default site title is "LogPasta". Set `LP_TITLE` to choose your own.
+- HTML in the title and subtitle is shown as text. The footer still accepts HTML.
+- The homepage only loads scripts, styles, and images from your own server, and other sites can't embed it in a frame. Parts of a custom footer that use inline `style` attributes or external images or scripts won't display.
+- With `LP_BEHIND_PROXY`, the client IP comes from the last `X-Forwarded-For` entry instead of the first (which clients can forge), or from `LP_CLIENT_IP_HEADER` if you set it. On some hosting platforms the last entry is the platform's own address, so set `LP_CLIENT_IP_HEADER` to the client-IP header the platform provides, or to the one your first proxy sets if you run several in a row, such as Cloudflare in front of nginx. On Google Cloud Run there's no such header, so don't rely on `LP_PER_MINUTE_LIMIT` there.
 - The RFC 7239 `Forwarded` header is no longer used to find client IPs. If your proxy sends only that header, make it send `X-Forwarded-For` or `X-Real-IP` as well.
-- With `-perminutelimit`, IPv6 clients in the same /64 network now share one limit, since one user can usually switch between all of its addresses.
+- With an upload limit, IPv6 clients in the same /64 network now share one limit, since one user can usually switch between all of its addresses.
 - `docker stop` now finishes within about a second instead of waiting for Docker's 10-second timeout.
 - The server program is now called `logpasta`: `/app/logpasta` in the Docker image and `cmd/logpasta` in the source. If you override the image's entrypoint, update that path.
 - The script for uploading from other websites is now `/static/js/logpasta.js` and defines `window.logpasta`. Pages that still load `/static/js/logpaste.js` or call `logpaste.uploadText()` keep working.
@@ -423,10 +428,14 @@ Then use `logpasta` as the image name in the examples above. You can adjust the 
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
 | `litestream_version` | Version of [Litestream](https://litestream.io/) to build for data replication. 0.5.x can restore 0.3.x backups but writes new backups in the LTX format. | `v0.5.21`     |
 
-## Further reading
-
-- ["How Litestream Eliminated My Database Server for $0.03/month"](https://mtlynch.io/litestream/): Explains the motivation behind the original LogPaste
-
 ## Contributing
 
-Bug reports and pull requests are welcome; see [how to contribute](CONTRIBUTING.md). Please [report security problems privately](SECURITY.md).
+Bug reports and pull requests are welcome. The [contribution guide](CONTRIBUTING.md) explains how to start.
+
+## Security
+
+Please report vulnerabilities privately. The [security policy](SECURITY.md) explains how.
+
+## License
+
+LogPasta is free and open source. The [MIT License](LICENSE) explains what you may do with it.
