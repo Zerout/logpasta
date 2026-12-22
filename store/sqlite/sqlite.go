@@ -4,6 +4,9 @@ import (
 	"context"
 	"database/sql"
 	"database/sql/driver"
+	"errors"
+	"fmt"
+	"io/fs"
 	"log"
 	"os"
 	"path/filepath"
@@ -46,7 +49,10 @@ PRAGMA wal_autocheckpoint = 0;`
 
 	// Unlike the settings above, SQLite stores this one in the database file.
 	if _, err := ctx.Exec("PRAGMA journal_mode = WAL;"); err != nil {
-		log.Fatalf("failed to open the database: %v. User ID %d needs write access to %s and its folder", err, os.Getuid(), path)
+		log.Fatalf("failed to open the database: %s", explainAccessError(path, err))
+	}
+	if err := tryWriting(ctx); isAccessError(err) {
+		log.Printf("WARNING: every upload will fail: %s", explainAccessError(path, err))
 	}
 
 	if !opts.ExternalCheckpoints {
@@ -63,28 +69,6 @@ PRAGMA wal_autocheckpoint = 0;`
 	return &db{
 		ctx: ctx,
 	}
-}
-
-// connector opens connections to a SQLite database. The database/sql package
-// opens several of them when requests overlap, and SQLite forgets most settings
-// when a connection closes, so each new connection has to apply them itself.
-type connector struct {
-	path    string
-	pragmas string
-}
-
-func (c connector) Connect(context.Context) (driver.Conn, error) {
-	d := sqlite3.SQLiteDriver{
-		ConnectHook: func(conn *sqlite3.SQLiteConn) error {
-			_, err := conn.Exec(c.pragmas, nil)
-			return err
-		},
-	}
-	return d.Open(c.path)
-}
-
-func (c connector) Driver() driver.Driver {
-	return &sqlite3.SQLiteDriver{}
 }
 
 func (d db) GetEntry(id string) (string, error) {
@@ -116,7 +100,61 @@ func ensureDirExists(dir string) {
 	if _, err := os.Stat(dir); os.IsNotExist(err) {
 		// Pastes are private data: only the server's user may read them.
 		if err := os.Mkdir(dir, 0o700); err != nil {
-			panic(err)
+			log.Fatalf("failed to create the data folder: %s", explainAccessError(dir, err))
 		}
 	}
+}
+
+// connector opens connections to a SQLite database. The database/sql package
+// opens several of them when requests overlap, and SQLite forgets most settings
+// when a connection closes, so each new connection has to apply them itself.
+type connector struct {
+	path    string
+	pragmas string
+}
+
+func (c connector) Connect(context.Context) (driver.Conn, error) {
+	d := sqlite3.SQLiteDriver{
+		ConnectHook: func(conn *sqlite3.SQLiteConn) error {
+			_, err := conn.Exec(c.pragmas, nil)
+			return err
+		},
+	}
+	return d.Open(c.path)
+}
+
+func (c connector) Driver() driver.Driver {
+	return &sqlite3.SQLiteDriver{}
+}
+
+// tryWriting fails if the server can't write to all files of the database. In
+// that case, SQLite silently opens the database only for reading. The database
+// stays unchanged.
+func tryWriting(ctx *sql.DB) error {
+	tx, err := ctx.Begin()
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec("CREATE TABLE write_test (id INTEGER)")
+	return errors.Join(err, tx.Rollback())
+}
+
+// isAccessError reports whether the server's user lacks access to a file.
+func isAccessError(err error) bool {
+	if sqliteErr, ok := errors.AsType[sqlite3.Error](err); ok {
+		switch sqliteErr.Code {
+		case sqlite3.ErrCantOpen, sqlite3.ErrPerm, sqlite3.ErrReadonly:
+			return true
+		}
+	}
+	return errors.Is(err, fs.ErrPermission)
+}
+
+// explainAccessError returns the error's message. If the reason is missing
+// access, it adds who needs access to what.
+func explainAccessError(path string, err error) string {
+	if !isAccessError(err) {
+		return err.Error()
+	}
+	return fmt.Sprintf("%v. User ID %d needs write access to %s and everything in its folder", err, os.Getuid(), path)
 }
