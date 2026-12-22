@@ -23,6 +23,10 @@ func (s defaultServer) pasteGet() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("id")
 		w.Header().Set("Content-Type", "text/plain; charset=UTF-8")
+		// Logs often contain secrets, so keep pastes out of the caches of
+		// browsers and proxies, and out of search engines.
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("X-Robots-Tag", "noindex, nofollow")
 		// Pastes are untrusted. Even if a browser ever rendered one as a page,
 		// it must not load anything or run scripts.
 		w.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
@@ -122,8 +126,13 @@ func (s defaultServer) pastePost() http.HandlerFunc {
 	}
 }
 
+// entryIdLength keeps links short, but makes them hard to guess, as knowing the
+// ID is all it takes to read a paste: 10 characters have almost 60 bits of
+// randomness. Pastes with shorter IDs from earlier versions stay available.
+const entryIdLength = 10
+
 func generateEntryId() string {
-	return random.String(8)
+	return random.String(entryIdLength)
 }
 
 func validatePaste(p string, w http.ResponseWriter, maxCharLimit int64) bool {

@@ -42,15 +42,17 @@ type defaultServer struct {
 
 // Router returns the underlying router interface for the server.
 func (s defaultServer) Router() http.Handler {
-	return forbidContentSniffing(s.router)
+	return setSecurityHeaders(s.router)
 }
 
-// forbidContentSniffing tells browsers to trust the Content-Type of every
-// response, so that, for example, a text/plain paste is never treated as a
-// script or HTML.
-func forbidContentSniffing(next http.Handler) http.Handler {
+// setSecurityHeaders sets the headers that every response needs.
+func setSecurityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Browsers must trust the Content-Type, so that, for example, a
+		// text/plain paste is never treated as a script or HTML.
 		w.Header().Set("X-Content-Type-Options", "nosniff")
+		// Links to other sites must not tell them this server's address.
+		w.Header().Set("Referrer-Policy", "no-referrer")
 		next.ServeHTTP(w, r)
 	})
 }
