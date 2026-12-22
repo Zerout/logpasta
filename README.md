@@ -265,7 +265,7 @@ LogPasta uses the same database file, flags, and environment variables as LogPas
 - The server program is now called `logpasta`: `/app/logpasta` in the Docker image and `cmd/logpasta` in the source. If you override the image's entrypoint, update that path.
 - The script for uploading from other websites is now `/static/js/logpasta.js` and defines `window.logpasta`. Pages that still load `/static/js/logpaste.js` or call `logpaste.uploadText()` keep working.
 
-## Settings
+## Parameters
 
 LogPasta reads its settings from environment variables. With `docker run`, set them with `-e`. With Docker Compose, set them under `environment`.
 
