@@ -1,0 +1,36 @@
+#!/bin/bash
+
+# Print "true" if the given version is the highest X.Y.Z version tag in the
+# origin repository, and "false" if a higher one exists. Fail, instead of
+# guessing, if the tags can't be read or the version isn't among them.
+#
+# Usage: is-highest-version 1.2.3
+
+# Exit on first failure.
+set -e
+
+# Exit on unset variable.
+set -u
+
+# Fail if any command in a pipeline fails.
+set -o pipefail
+
+readonly VERSION="$1"
+
+tags="$(git ls-remote --tags --refs origin)"
+
+# Ignore tags such as 1.2.3-rc1, which "sort -V" would put after 1.2.3.
+versions="$(sed -nE 's#^.*[[:space:]]refs/tags/([0-9]+\.[0-9]+\.[0-9]+)$#\1#p' <<< "${tags}")"
+
+if ! grep -qxF -- "${VERSION}" <<< "${versions}"; then
+  echo "Tag ${VERSION} is not among the repository's version tags." >&2
+  exit 1
+fi
+
+highest="$(sort -V <<< "${versions}" | tail -n1)"
+if [[ "${VERSION}" == "${highest}" ]]; then
+  echo "true"
+else
+  echo "${VERSION} is older than ${highest}, so it is not the latest version." >&2
+  echo "false"
+fi

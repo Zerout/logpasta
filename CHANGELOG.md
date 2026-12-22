@@ -8,6 +8,7 @@ The release workflow publishes each version's section below as its GitHub releas
 
 ### Changed
 
+- Only the highest version is now marked as the latest release on GitHub and tagged `latest` on Docker Hub and the GitHub Container Registry. Before, whichever release finished last took `latest`, even if it was an older version. Releases also run one at a time.
 - Release notes no longer have line breaks in the middle of sentences.
 
 ## [0.4.4] - 2026-12-21
