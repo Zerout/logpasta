@@ -1,82 +1,55 @@
 # Changelog
 
-All notable changes to LogPasta are documented in this file. The format is
-based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and LogPasta
-uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+All notable changes to LogPasta are documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and LogPasta uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-The release workflow publishes each version's section below as its GitHub
-release notes, and refuses to release a version that has no section here.
+The release workflow publishes each version's section below as its GitHub release notes, and refuses to release a version that has no section here.
 
 ## [Unreleased]
 
+### Changed
+
+- Only the highest version is now marked as the latest release on GitHub and tagged `latest` on Docker Hub and the GitHub Container Registry. Before, whichever release finished last took `latest`, even if it was an older version. Releases also run one at a time.
+- Release notes no longer have line breaks in the middle of sentences.
+
 ## [0.4.4] - 2026-12-21
 
-The first release whose binaries run on their own. The Docker images are
-unchanged apart from the embedded homepage template.
+The first release whose binaries run on their own. The Docker images are unchanged apart from the embedded homepage template.
 
 ### Fixed
 
-- The release binaries now run on their own. The homepage template is
-  embedded in the binary instead of being read from `views/` in the working
-  directory, so the homepage no longer fails with an error when the binary
-  runs outside a copy of the source tree.
-
-- Release archives are gzip-compressed, as their `.tar.gz` names say. Earlier
-  archives used the legacy `compress` format, which `tar -xzf` happens to
-  open. The 0.4.3 release failed to package its binaries, so 0.4.3 has no
-  release binaries.
+- The release binaries now run on their own. The homepage template is embedded in the binary instead of being read from `views/` in the working directory, so the homepage no longer fails with an error when the binary runs outside a copy of the source tree.
+- Release archives are gzip-compressed, as their `.tar.gz` names say. Earlier archives used the legacy `compress` format, which `tar -xzf` happens to open. The 0.4.3 release failed to package its binaries, so 0.4.3 has no release binaries.
 - CI now checks that the release binaries can be packaged.
 
 ### Added
 
-- Documented running LogPasta from the release binaries, verifying them with
-  `SHA256SUMS`, and replicating data with Litestream without Docker.
+- Documented running LogPasta from the release binaries, verifying them with `SHA256SUMS`, and replicating data with Litestream without Docker.
 
 ## [0.4.3] - 2026-12-21
 
 No release binaries were published for this version; use 0.4.4.
 
-Upgrade straight to this version from 0.4.1 or earlier if you use Litestream
-replication (`DB_REPLICA_URL`). See
-[Upgrading Litestream replication](https://github.com/Zerout/logpasta#upgrading-litestream-replication).
+Upgrade straight to this version from 0.4.1 or earlier if you use Litestream replication (`DB_REPLICA_URL`). See [Upgrading Litestream replication](https://github.com/Zerout/logpasta#upgrading-litestream-replication).
 
 ### Fixed
 
-- Existing Litestream 0.3.x backups are now restored from Google Cloud Storage,
-  Azure Blob Storage and SFTP replicas. Litestream 0.5 can only read 0.3.x
-  backups from S3 and local files, so with those replica types LogPasta 0.4.2
-  started with an empty database. The image now also contains Litestream
-  0.3.14, used only to restore a 0.3.x backup when the local database is
-  missing and Litestream 0.5 finds no backup. If that restore fails, the
-  container stops instead of starting with an empty database.
-- `gcs://` replica URLs, which Litestream 0.3.x used and the Cloud Run guide
-  documented, work again. Litestream 0.5 only accepts `gs://`, so LogPasta 0.4.2
-  failed to start with them.
+- Existing Litestream 0.3.x backups are now restored from Google Cloud Storage, Azure Blob Storage and SFTP replicas. Litestream 0.5 can only read 0.3.x backups from S3 and local files, so with those replica types LogPasta 0.4.2 started with an empty database. The image now also contains Litestream 0.3.14, used only to restore a 0.3.x backup when the local database is missing and Litestream 0.5 finds no backup. If that restore fails, the container stops instead of starting with an empty database.
+- `gcs://` replica URLs, which Litestream 0.3.x used and the Cloud Run guide documented, work again. Litestream 0.5 only accepts `gs://`, so LogPasta 0.4.2 failed to start with them.
 - The end-to-end tests no longer start before the server is ready.
 
 ### Security
 
-- Litestream 0.3.14 is built from its unmodified release source with updated
-  dependencies, removing the known vulnerabilities of its original
-  dependencies. `govulncheck` reports two advisories without a fix
-  (GO-2022-0635, GO-2022-0646) in a package of `aws-sdk-go` v1 that Litestream
-  doesn't use.
-- Docker images carry build provenance and an SBOM. The release workflow also
-  writes a `SHA256SUMS` file for the binaries, first published with 0.4.4.
-- The release workflow no longer keeps the GitHub token in the checkout, and
-  never replaces files already attached to a release.
+- Litestream 0.3.14 is built from its unmodified release source with updated dependencies, removing the known vulnerabilities of its original dependencies. `govulncheck` reports two advisories without a fix (GO-2022-0635, GO-2022-0646) in a package of `aws-sdk-go` v1 that Litestream doesn't use.
+- Docker images carry build provenance and an SBOM. The release workflow also writes a `SHA256SUMS` file for the binaries, first published with 0.4.4.
+- The release workflow no longer keeps the GitHub token in the checkout, and never replaces files already attached to a release.
 
 ### Deprecated
 
-- The bundled Litestream 0.3.14 is temporary and will be removed in LogPasta
-  0.5.0. If you replicate to Google Cloud Storage, Azure Blob Storage or SFTP,
-  run a 0.4.x version from 0.4.3 onwards at least once before upgrading to
-  0.5.0, so that Litestream writes a 0.5 backup.
+- The bundled Litestream 0.3.14 is temporary and will be removed in LogPasta 0.5.0. If you replicate to Google Cloud Storage, Azure Blob Storage or SFTP, run a 0.4.x version from 0.4.3 onwards at least once before upgrading to 0.5.0, so that Litestream writes a 0.5 backup.
 
 ### Changed
 
-- The e2e tests require the Docker Compose plugin (`docker compose`); the
-  end-of-life standalone `docker-compose` is no longer supported.
+- The e2e tests require the Docker Compose plugin (`docker compose`); the end-of-life standalone `docker-compose` is no longer supported.
 
 ## [0.4.2] - 2026-12-21
 
@@ -84,34 +57,25 @@ No Docker images were published for this version. Use 0.4.3 instead.
 
 ### Changed
 
-- Upgraded Litestream from 0.3.14 to 0.5.21, which writes new backups in the
-  LTX format. LogPasta 0.4.1 and earlier can't read those backups.
+- Upgraded Litestream from 0.3.14 to 0.5.21, which writes new backups in the LTX format. LogPasta 0.4.1 and earlier can't read those backups.
 - Updated `litestream.yml` to the Litestream 0.5 single-`replica` format.
 - Documented upgrading Litestream replication in the README.
 
 ### Known issues
 
-- With Google Cloud Storage, Azure Blob Storage and SFTP replicas, LogPasta
-  started with an empty database instead of restoring an existing Litestream
-  0.3.x backup, and `gcs://` replica URLs failed. Fixed in 0.4.3.
+- With Google Cloud Storage, Azure Blob Storage and SFTP replicas, LogPasta started with an empty database instead of restoring an existing Litestream 0.3.x backup, and `gcs://` replica URLs failed. Fixed in 0.4.3.
 
 ## [0.4.1] - 2026-12-21
 
 ### Changed
 
-- Replaced CircleCI with GitHub Actions. Version tags run the full CI suite
-  before publishing release binaries to GitHub and multi-arch Docker images to
-  Docker Hub (`zeroutin/logpasta`) and the GitHub Container Registry
-  (`ghcr.io/zerout/logpasta`).
+- Replaced CircleCI with GitHub Actions. Version tags run the full CI suite before publishing release binaries to GitHub and multi-arch Docker images to Docker Hub (`zeroutin/logpasta`) and the GitHub Container Registry (`ghcr.io/zerout/logpasta`).
 - Documented the published Docker images.
-- Upgraded ESLint to 10 with a flat config, and updated development
-  dependencies.
+- Upgraded ESLint to 10 with a flat config, and updated development dependencies.
 
 ## [0.4.0] - 2026-12-20
 
-The first release of LogPasta, a fork of
-[LogPaste](https://github.com/mtlynch/logpaste) 0.3.5 by Michael Lynch. See the
-[release notes](https://github.com/Zerout/logpasta/releases/tag/0.4.0).
+The first release of LogPasta, a fork of [LogPaste](https://github.com/mtlynch/logpaste) 0.3.5 by Michael Lynch. See the [release notes](https://github.com/Zerout/logpasta/releases/tag/0.4.0).
 
 [Unreleased]: https://github.com/Zerout/logpasta/compare/0.4.4...HEAD
 [0.4.4]: https://github.com/Zerout/logpasta/compare/0.4.3...0.4.4
