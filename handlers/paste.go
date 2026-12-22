@@ -6,13 +6,20 @@ import (
 	"fmt"
 	"io"
 	"log"
-	"mime/multipart"
 	"net/http"
 	"os"
 	"strings"
 
 	"github.com/Zerout/logpasta/random"
 	"github.com/Zerout/logpasta/store"
+)
+
+// The server reads large pastes from the datastore in pieces while it sends
+// them, so that slow clients don't make it keep whole pastes in memory. SQLite
+// has to find the start of each piece again, so there is a maximum number.
+const (
+	minDownloadPiece  = 256 * 1024
+	maxDownloadPieces = 16
 )
 
 type PastePutResponse struct {
@@ -26,7 +33,7 @@ func (s defaultServer) pasteGet() http.HandlerFunc {
 		// Pastes are untrusted. Even if a browser ever rendered one as a page,
 		// it must not load anything or run scripts.
 		w.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
-		contents, err := s.store.GetEntry(id)
+		piece, size, err := s.store.ReadEntry(id, 0, minDownloadPiece)
 		if err != nil {
 			if _, ok := errors.AsType[store.EntryNotFoundError](err); ok {
 				http.Error(w, "entry not found", http.StatusNotFound)
@@ -36,8 +43,28 @@ func (s defaultServer) pasteGet() http.HandlerFunc {
 			http.Error(w, "failed to retrieve entry", http.StatusInternalServerError)
 			return
 		}
-		if _, err := io.WriteString(w, contents); err != nil {
-			log.Printf("failed to write response: %v", err)
+
+		// If the server can't send everything, the client notices that the
+		// paste is incomplete, because it knows the size.
+		w.Header().Set("Content-Length", fmt.Sprint(size))
+		if r.Method == http.MethodHead {
+			return
+		}
+		pieceSize := max(minDownloadPiece, size/maxDownloadPieces)
+		for sent := int64(0); ; {
+			if _, err := w.Write(piece); err != nil {
+				log.Printf("failed to write response: %v", err)
+				return
+			}
+			sent += int64(len(piece))
+			if sent >= size {
+				return
+			}
+			piece, _, err = s.store.ReadEntry(id, sent, pieceSize)
+			if err != nil || len(piece) == 0 {
+				log.Printf("failed to retrieve the rest of an entry from datastore: %v", err)
+				return
+			}
 		}
 	}
 }
@@ -54,26 +81,17 @@ func (s defaultServer) pastePut() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Access-Control-Allow-Origin", "*")
 
-		bodyRaw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, s.maxCharLimit))
-		if err != nil {
-			log.Printf("Error reading body: %v", err)
-			http.Error(w, "can't read request body", http.StatusBadRequest)
+		paste := &upload{folder: s.uploadFolder}
+		defer paste.close()
+		if _, err := io.Copy(paste, http.MaxBytesReader(w, r.Body, s.maxCharLimit)); err != nil {
+			respondToFailedUpload(w, err, "can't read request body")
 			return
 		}
 
-		body := string(bodyRaw)
-		if !validatePaste(body, w, s.maxCharLimit) {
+		id, ok := s.savePaste(w, paste)
+		if !ok {
 			return
 		}
-
-		id := generateEntryId()
-		err = s.store.InsertEntry(id, body)
-		if err != nil {
-			log.Printf("failed to save entry: %v", err)
-			http.Error(w, "can't save entry", http.StatusInternalServerError)
-			return
-		}
-		log.Printf("saved entry of %d characters", len(body))
 
 		w.Header().Set("Content-Type", "application/json")
 		resp := PastePutResponse{
@@ -88,31 +106,26 @@ func (s defaultServer) pastePut() http.HandlerFunc {
 func (s defaultServer) pastePost() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, s.maxCharLimit+1024)
-		if err := r.ParseMultipartForm(s.maxCharLimit); err != nil {
-			log.Printf("failed to parse form: %v", err)
-			http.Error(w, "no valid multipart/form-data found", http.StatusBadRequest)
+		form, err := r.MultipartReader()
+		if err != nil {
+			respondToFailedUpload(w, err, "no valid multipart/form-data found")
+			return
+		}
+		paste := &upload{folder: s.uploadFolder}
+		defer paste.close()
+		if err := receiveForm(form, paste); err == errNoPasteInForm {
+			respondToFailedUpload(w, err, "form data or file is required")
+			return
+		} else if err != nil {
+			respondToFailedUpload(w, err, "no valid multipart/form-data found")
 			return
 		}
 		w.Header().Set("Access-Control-Allow-Origin", "*")
 
-		body, ok := parsePasteFromMultipartForm(r.MultipartForm, w)
+		id, ok := s.savePaste(w, paste)
 		if !ok {
-			log.Print("form did not contain any recognizable data")
-			http.Error(w, "form data or file is required", http.StatusBadRequest)
 			return
 		}
-
-		if !validatePaste(body, w, s.maxCharLimit) {
-			return
-		}
-
-		id := generateEntryId()
-		if err := s.store.InsertEntry(id, body); err != nil {
-			log.Printf("failed to save entry: %v", err)
-			http.Error(w, "can't save entry", http.StatusInternalServerError)
-			return
-		}
-		log.Printf("saved entry of %d characters", len(body))
 
 		w.Header().Set("Content-Type", "text/plain")
 		resultURL := fmt.Sprintf("%s/%s\n", baseURLFromRequest(r), id)
@@ -126,78 +139,52 @@ func generateEntryId() string {
 	return random.String(8)
 }
 
-func validatePaste(p string, w http.ResponseWriter, maxCharLimit int64) bool {
-	if len(strings.TrimSpace(p)) == 0 {
+// savePaste stores a paste and returns its ID. If it can't, it responds with an
+// error and reports false.
+func (s defaultServer) savePaste(w http.ResponseWriter, paste *upload) (id string, ok bool) {
+	if paste.size > s.maxCharLimit {
+		log.Printf("Paste body was too long: %d characters", paste.size)
+		http.Error(w, "body too long", http.StatusBadRequest)
+		return "", false
+	}
+
+	// From here on, the whole paste is in memory, so handle only a few at the
+	// same time. This doesn't depend on the client, so it takes only moments.
+	if s.saves != nil {
+		s.saves <- struct{}{}
+		defer func() { <-s.saves }()
+	}
+
+	contents, err := paste.contents()
+	if err != nil {
+		respondToFailedUpload(w, err, "can't read request body")
+		return "", false
+	}
+	if len(strings.TrimSpace(contents)) == 0 {
 		log.Print("Paste body was empty")
 		http.Error(w, "empty body", http.StatusBadRequest)
-		return false
-	} else if int64(len(p)) > maxCharLimit {
-		log.Printf("Paste body was too long: %d characters", len(p))
-		http.Error(w, "body too long", http.StatusBadRequest)
-		return false
-	}
-	return true
-}
-
-func parsePasteFromMultipartForm(f *multipart.Form, w http.ResponseWriter) (string, bool) {
-	if content, ok := parsePasteFromMultipartFormValue(f); ok {
-		return content, true
-	}
-	if content, ok := parsePasteFromMultipartFormFile(f, w); ok {
-		return content, true
-	}
-	return "", false
-}
-
-func parsePasteFromMultipartFormValue(f *multipart.Form) (string, bool) {
-	return anyValueInForm(f)
-}
-
-func anyValueInForm(f *multipart.Form) (string, bool) {
-	for _, values := range f.Value {
-		if len(values) < 1 {
-			log.Printf("form values are empty")
-			continue
-		}
-		return values[0], true
-	}
-	return "", false
-}
-
-func parsePasteFromMultipartFormFile(f *multipart.Form, w http.ResponseWriter) (string, bool) {
-	file, ok := anyFileInForm(f.File)
-	if !ok {
-		return "", false
-	}
-	defer func() {
-		if err := file.Close(); err != nil {
-			log.Printf("failed to close form file: %v", err)
-		}
-	}()
-
-	body, err := io.ReadAll(file)
-	if err != nil {
-		log.Printf("failed to read form file: %v", err)
 		return "", false
 	}
 
-	return string(body), true
+	id = generateEntryId()
+	if err := s.store.InsertEntry(id, contents); err != nil {
+		log.Printf("failed to save entry: %v", err)
+		http.Error(w, "can't save entry", http.StatusInternalServerError)
+		return "", false
+	}
+	log.Printf("saved entry of %d characters", len(contents))
+	return id, true
 }
 
-func anyFileInForm(formFiles map[string][]*multipart.FileHeader) (multipart.File, bool) {
-	for _, fileHeaders := range formFiles {
-		if len(fileHeaders) < 1 {
-			log.Printf("form files are empty")
-			continue
-		}
-		file, err := fileHeaders[0].Open()
-		if err != nil {
-			log.Printf("failed to open form file: %v", err)
-			return nil, false
-		}
-		return file, true
+// respondToFailedUpload blames the client with the given message, unless the
+// server itself couldn't store the upload.
+func respondToFailedUpload(w http.ResponseWriter, err error, message string) {
+	log.Printf("failed to receive upload: %v", err)
+	if errors.Is(err, errTemporaryFile) {
+		http.Error(w, "can't save entry", http.StatusInternalServerError)
+		return
 	}
-	return nil, false
+	http.Error(w, message, http.StatusBadRequest)
 }
 
 func baseURLFromRequest(r *http.Request) string {

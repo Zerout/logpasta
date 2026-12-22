@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -15,6 +16,15 @@ import (
 )
 
 const MaxPasteCharacters = 2 * 1024 * 1024
+
+func storedContents(t *testing.T, ds store.Store, id string) string {
+	t.Helper()
+	contents, _, err := ds.ReadEntry(id, 0, math.MaxInt32)
+	if err != nil {
+		t.Fatalf("can't read entry %q: %v", id, err)
+	}
+	return string(contents)
+}
 
 func TestPasteGet(t *testing.T) {
 	ds := test_sqlite.New()
@@ -79,8 +89,8 @@ type getErrorStore struct {
 	err error
 }
 
-func (s getErrorStore) GetEntry(string) (string, error) {
-	return "", s.err
+func (s getErrorStore) ReadEntry(string, int64, int64) ([]byte, int64, error) {
+	return nil, 0, s.err
 }
 
 func TestPasteGetErrors(t *testing.T) {
@@ -183,11 +193,7 @@ func TestPastePut(t *testing.T) {
 			if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
 				t.Fatalf("failed to read HTTP response body: %v", err)
 			}
-			storedContents, err := ds.GetEntry(resp.Id)
-			if err != nil {
-				t.Fatalf("no entry found with id: %s", resp.Id)
-			}
-			if got, want := storedContents, tt.body; got != want {
+			if got, want := storedContents(t, ds, resp.Id), tt.body; got != want {
 				t.Fatalf("stored=%v, want=%v", got, want)
 			}
 		})
@@ -305,11 +311,7 @@ some data in a file
 			if !ok {
 				t.Fatalf("response URL has no path: %q", responseURL)
 			}
-			storedContents, err := ds.GetEntry(id)
-			if err != nil {
-				t.Fatalf("entry not found: %v", err)
-			}
-			if got, want := storedContents, tt.contentsExpected; got != want {
+			if got, want := storedContents(t, ds, id), tt.contentsExpected; got != want {
 				t.Fatalf("contents=%s, want=%s", got, want)
 			}
 		})

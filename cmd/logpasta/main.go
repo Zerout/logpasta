@@ -34,8 +34,6 @@ func main() {
 		true, "whether to display usage information on homepage")
 	perMinuteLimit := flag.Int("perminutelimit",
 		0, "number of pastes to allow per IP per minute (set to 0 to disable rate limiting)")
-	maxTransfers := flag.Int("maxtransfers",
-		32, "number of pastes to upload and download at the same time, of which each IP may use a quarter (set to 0 for no limit)")
 	maxPasteMiB := flag.Int64("maxsize", 2, "max file size as MiB")
 
 	flag.Parse()
@@ -48,7 +46,7 @@ func main() {
 		Subtitle:   *subtitle,
 		FooterHTML: *footer,
 		ShowDocs:   *showDocs,
-	}, *perMinuteLimit, *maxTransfers, maxCharLimit, sqlite.Options{
+	}, *perMinuteLimit, maxCharLimit, sqlite.Options{
 		// The Docker image runs Litestream when DB_REPLICA_URL is set, and
 		// Litestream checkpoints the database itself.
 		ExternalCheckpoints: os.Getenv("DB_REPLICA_URL") != "",
