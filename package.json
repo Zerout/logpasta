@@ -22,7 +22,7 @@
     "eslint": "^10.17.0",
     "eslint-plugin-playwright": "^2.12.3",
     "globals": "^17.15.0",
-    "prettier": "3.5.3",
+    "prettier": "3.10.3",
     "prettier-plugin-go-template": "0.0.15"
   }
 }
