@@ -219,7 +219,7 @@ func TestSettingsReachTheServer(t *testing.T) {
 	}
 }
 
-func TestEveryFlagHasADocumentedVariable(t *testing.T) {
+func TestAllSettingsAreDocumented(t *testing.T) {
 	output, err := logPastaCommand(t, []string{"LP_COLOR=red"}, "-h").CombinedOutput()
 	help := string(output)
 	if err != nil {
@@ -231,6 +231,23 @@ func TestEveryFlagHasADocumentedVariable(t *testing.T) {
 	readme, err := os.ReadFile("../../README.md")
 	if err != nil {
 		t.Fatal(err)
+	}
+
+	variables := slices.Clone(otherVariables)
+	for _, variable := range flagVariables {
+		variables = append(variables, variable)
+	}
+	example, err := os.ReadFile("../../.env.example")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, variable := range variables {
+		if !regexp.MustCompile("(?m)^\\| `" + variable + "` +\\| [^`]").Match(readme) {
+			t.Errorf("the README does not explain %s", variable)
+		}
+		if !regexp.MustCompile("(?m)^" + variable + "=$").Match(example) {
+			t.Errorf(".env.example does not contain %s", variable)
+		}
 	}
 
 	names := 0
