@@ -87,36 +87,62 @@ docker run \
   zeroutin/logpasta
 ```
 
-### From Docker Compose
+This is the quickest way to try LogPasta. For a permanent installation, use the next setup instead.
 
-For a permanent installation, use [Docker Compose](https://docs.docker.com/compose/). With the setup below, LogPasta runs as an ordinary user instead of root, can write only to its data folder, and can use at most 512 MB of memory. Save it as `compose.yaml`:
+### From Docker, without root
+
+With this setup, LogPasta runs as an ordinary user instead of root, can write only to its data folder, and can use at most 512 MB of memory.
+
+First, create the data folder and give it to a user ID that no account on your server uses, here 10001. Nobody else can read the folder then, which matters because logs often contain secrets:
+
+```bash
+mkdir -p data
+sudo chown -R 10001:10001 data
+sudo chmod 700 data
+```
+
+Then start LogPasta with `docker run`:
+
+```bash
+docker run \
+  --detach \
+  --restart unless-stopped \
+  --user 10001:10001 \
+  --read-only \
+  --cap-drop ALL \
+  --security-opt no-new-privileges \
+  --memory 512m \
+  -e "PORT=3001" \
+  -p 127.0.0.1:3001:3001/tcp \
+  --volume "${PWD}/data:/app/data" \
+  --name logpasta \
+  zeroutin/logpasta \
+  -perminutelimit 10
+```
+
+If you prefer [Docker Compose](https://docs.docker.com/compose/), save the same setup as `compose.yaml` instead, and start it with `docker compose up -d`:
 
 ```yaml
 services:
   logpasta:
     image: zeroutin/logpasta:0.4.4
     container_name: logpasta
-    user: "10001:10001" # Any number that no account on your server uses.
+    user: "10001:10001"
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     mem_limit: 512m
     restart: unless-stopped
+    environment:
+      PORT: "3001"
     ports: ["127.0.0.1:3001:3001"]
     volumes: ["./data:/app/data"]
     command: ["-perminutelimit=10"]
 ```
 
-Give the data folder to that user before the first start. Nobody else can read it then, which matters because logs often contain secrets:
+Either way, LogPasta accepts connections only from the server itself. To make it available to others, put a reverse proxy in front of it, as described in [Securing your deployment](#securing-your-deployment).
 
-```bash
-mkdir -p data
-sudo chown -R 10001:10001 data
-sudo chmod 700 data
-docker compose up -d
-```
-
-To switch from a container that you started with `docker run`:
+To switch from a container that runs as root:
 
 1. Check that its data is in a folder on your server. This command prints the folder. If it prints nothing, removing the container deletes all pastes.
 
@@ -125,9 +151,7 @@ To switch from a container that you started with `docker run`:
    ```
 
 2. Stop and remove the container with `docker stop logpasta` and `docker rm logpasta`.
-3. Use the folder under `volumes` and in the commands above, and add your own flags to `command` and your variables to an `environment` section.
-
-This setup accepts connections only from the server itself. To make LogPasta available to others, put a reverse proxy in front of it, as described in [Securing your deployment](#securing-your-deployment).
+3. Follow the steps above with that folder, and add the flags and environment variables that you used before.
 
 ### From Docker + cloud data replication
 
@@ -244,13 +268,35 @@ Anyone who knows a paste's URL can read it, and logs often contain secrets, so t
 - **Keep your data.** Mount a volume on `/app/data` or set up Litestream (`DB_REPLICA_URL`). Otherwise, removing or recreating the container, for example to upgrade it, deletes every paste.
 - **Limit uploads.** Uploads are unlimited by default and kept forever. Use `-perminutelimit`, or rate-limit in your proxy as in the example below.
 - **Stop it gracefully.** Use `docker stop` (not `docker kill` or `docker rm -f`), so that with Litestream the newest pastes are synced to your bucket before the container exits.
-- **Stay up to date.** With Docker Compose, change the version in `compose.yaml`, and then run `docker compose up -d`. Otherwise, pull new images with `docker pull zeroutin/logpasta` and recreate the container. If you build the image yourself, rebuild regularly with `docker build --pull` to pick up security fixes in the base image.
-- **Don't run it as root.** The Docker image starts LogPasta as root inside the container unless you choose another user, as the [Docker Compose setup](#from-docker-compose) does.
+- **Stay up to date.** Pull new images with `docker pull zeroutin/logpasta` and recreate the container. With Docker Compose, change the version in `compose.yaml` and run `docker compose up -d`. If you build the image yourself, rebuild regularly with `docker build --pull` to pick up security fixes in the base image.
+- **Don't run it as root.** The Docker image starts LogPasta as root inside the container unless you choose another user. The [setup without root](#from-docker-without-root) explains how.
 
-For example, to run LogPasta behind nginx on the same host, add this to the `logpasta` service in the [Docker Compose setup](#from-docker-compose):
+For example, behind nginx on the same host, after preparing the data folder for the [setup without root](#from-docker-without-root):
+
+```bash
+docker run \
+  --detach \
+  --restart unless-stopped \
+  --user 10001:10001 \
+  --read-only \
+  --cap-drop ALL \
+  --security-opt no-new-privileges \
+  --memory 512m \
+  -e "PORT=3001" \
+  -e "LP_BEHIND_PROXY=y" \
+  -e "LP_CLIENT_IP_HEADER=X-Real-IP" \
+  -p 127.0.0.1:3001:3001/tcp \
+  --volume "${PWD}/data:/app/data" \
+  --name logpasta \
+  zeroutin/logpasta \
+  -perminutelimit 10
+```
+
+With Docker Compose, add the two `LP_` variables to `environment` instead:
 
 ```yaml
 environment:
+  PORT: "3001"
   LP_BEHIND_PROXY: "y"
   LP_CLIENT_IP_HEADER: X-Real-IP
 ```
