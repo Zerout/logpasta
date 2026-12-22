@@ -86,14 +86,20 @@ while read -r path version folder; do
     -not -iregex '.*\.(go|s|c|h|js|json|html|tmpl|sh|py|ya?ml)' \
     -not -path '*/testdata/*' \
     | sort)"
-  if ! grep --quiet --extended-regexp "^${folder}/[^/]+$" <<< "${files}"; then
+  has_own_license=''
+  while read -r file; do
+    subfolder="$(dirname "${file#"${folder}"}")"
+    if [[ "${subfolder}" == '/' ]]; then
+      has_own_license='1'
+    fi
+    if [[ -n "${file}" ]]; then
+      add_license "${path}${subfolder%/} ${version}" "${file}"
+    fi
+  done <<< "${files}"
+  if [[ -z "${has_own_license}" ]]; then
     echo "No license file in ${path} ${version}" >&2
     exit 1
   fi
-  while read -r file; do
-    subfolder="$(dirname "${file#"${folder}"}")"
-    add_license "${path}${subfolder%/} ${version}" "${file}"
-  done <<< "${files}"
 done <<< "${MODULE_FOLDERS}"
 
 {
