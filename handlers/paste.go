@@ -126,10 +126,10 @@ func (s defaultServer) pastePost() http.HandlerFunc {
 	}
 }
 
-// entryIdLength makes pastes impossible to find by guessing, as knowing the ID
-// is all it takes to read one: 16 characters have about 95 bits of randomness.
-// Pastes with shorter IDs from earlier versions stay available.
-const entryIdLength = 16
+// entryIdLength keeps links short, but makes them hard to guess, as knowing the
+// ID is all it takes to read a paste: 10 characters have almost 60 bits of
+// randomness. Pastes with shorter IDs from earlier versions stay available.
+const entryIdLength = 10
 
 func generateEntryId() string {
 	return random.String(entryIdLength)

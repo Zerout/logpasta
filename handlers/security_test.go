@@ -108,13 +108,12 @@ func TestPastesStayOutOfCachesAndSearchEngines(t *testing.T) {
 	}
 }
 
-func TestEntryIdsCannotBeGuessed(t *testing.T) {
+func TestEntryIdsAreShortButHardToGuess(t *testing.T) {
 	seen := map[string]bool{}
 	for range 1000 {
 		id := generateEntryId()
-		// At least 80 bits, with 62 possible characters in each position.
-		if len(id) < 14 {
-			t.Fatalf("ID %q has %d characters, want at least 14", id, len(id))
+		if got, want := len(id), 10; got != want {
+			t.Fatalf("ID %q has %d characters, want %d", id, got, want)
 		}
 		if seen[id] {
 			t.Fatalf("ID %q was generated twice", id)
