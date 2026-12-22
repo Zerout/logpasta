@@ -26,7 +26,7 @@ cd bin
 readonly OUTPUT_DIR="${PWD}/../dist"
 mkdir -p "${OUTPUT_DIR}"
 
-for d in ./*_*; do
+for d in ./*_*/; do
   FOLDER_NAME="$(basename "$d")"
 
   # Split FOLDER_NAME into an array with underscore as a delimiter.
@@ -44,6 +44,6 @@ for d in ./*_*; do
     --create \
     --gzip \
     --file="${OUTPUT_DIR}/logpasta-v${VERSION}-${OS}-${ARCH}.tar.gz" \
-    logpasta
+    logpasta LICENSE THIRD_PARTY_LICENSES.txt
   popd
 done

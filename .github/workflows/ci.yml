@@ -70,14 +70,19 @@ jobs:
         # fails here rather than in the middle of a release.
         run: |
           mkdir -p bin/linux_amd64
-          cp bin/logpasta bin/linux_amd64/logpasta
+          cp bin/logpasta LICENSE bin/linux_amd64/
+          ./dev-scripts/collect-licenses \
+            bin/logpasta \
+            bin/linux_amd64/THIRD_PARTY_LICENSES.txt \
+            handlers/static/third-party/prism/LICENSE
           ./dev-scripts/package-binaries 0.0.0
           archive=dist/logpasta-v0.0.0-linux-amd64.tar.gz
           if [[ "$(head -c 2 "${archive}" | od -An -tx1 | tr -d ' \n')" != "1f8b" ]]; then
             echo "::error::${archive} is not gzip-compressed."
             exit 1
           fi
-          tar --list --gzip --file "${archive}" | grep -qx logpasta
+          tar --list --gzip --file "${archive}" | LC_ALL=C sort \
+            | diff - <(printf '%s\n' LICENSE THIRD_PARTY_LICENSES.txt logpasta)
       - name: Compile dev backend
         run: ./dev-scripts/build-backend dev
 
