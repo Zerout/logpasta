@@ -7,9 +7,11 @@
 # releases first. None of this delays updates that fix a known vulnerability.
 #
 # Dependabot doesn't update these, so check them by hand:
-# - Litestream (litestream_version in the Dockerfile)
+# - Litestream (litestream_version in the Dockerfile), and litestream-legacy
 # - The Go version in go.mod and ci.yml
 # - Playwright (see below)
+# - Prism (handlers/static/third-party/prism)
+# - The tools that ci.yml and dev-scripts/run-go-tests install
 version: 2
 updates:
   - package-ecosystem: github-actions
