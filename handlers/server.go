@@ -8,6 +8,11 @@ import (
 	"github.com/Zerout/logpasta/store/sqlite"
 )
 
+// maxSimultaneousSaves limits how many uploaded pastes are completely in memory
+// at the same time. SQLite writes only one at a time, so a second one can get
+// ready meanwhile, but more wouldn't help.
+const maxSimultaneousSaves = 2
+
 type Server interface {
 	Router() http.Handler
 	Close() error
@@ -20,7 +25,10 @@ func New(sp SiteProperties, perMinuteLimit int, maxCharLimit int64, storeOpts sq
 		siteProps:     sp,
 		ipRateLimiter: limit.New(perMinuteLimit),
 		maxCharLimit:  maxCharLimit,
+		uploadFolder:  "data",
+		saves:         make(chan struct{}, maxSimultaneousSaves),
 	}
+	deleteLeftoverUploads(s.uploadFolder)
 	s.routes()
 	return s
 }
@@ -38,6 +46,12 @@ type defaultServer struct {
 	siteProps     SiteProperties
 	ipRateLimiter limit.IPRateLimiter
 	maxCharLimit  int64
+	// uploadFolder is where large uploads are kept while they arrive. The
+	// default is the system's folder for temporary files.
+	uploadFolder string
+	// saves holds an item for each paste that is being saved, up to its
+	// capacity. If it is nil, there is no limit.
+	saves chan struct{}
 }
 
 // Router returns the underlying router interface for the server.

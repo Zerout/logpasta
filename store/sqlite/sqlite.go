@@ -21,6 +21,10 @@ type db struct {
 	ctx *sql.DB
 }
 
+// maxConnections leaves some connections for reading while others wait for
+// their turn to write.
+const maxConnections = 4
+
 // Options controls how the database is opened.
 type Options struct {
 	// ExternalCheckpoints means another process (Litestream) checkpoints the
@@ -64,6 +68,10 @@ PRAGMA wal_autocheckpoint = 0;`
 		}
 	}
 
+	// SQLite loads an entry completely, even to return only a piece of it, so
+	// limit how many it handles at the same time.
+	ctx.SetMaxOpenConns(maxConnections)
+
 	applyMigrations(ctx)
 
 	return &db{
@@ -71,15 +79,23 @@ PRAGMA wal_autocheckpoint = 0;`
 	}
 }
 
-func (d db) GetEntry(id string) (string, error) {
-	var contents string
-	if err := d.ctx.QueryRow("SELECT contents FROM entries WHERE id=?", id).Scan(&contents); err != nil {
+func (d db) ReadEntry(id string, offset, length int64) (piece []byte, size int64, err error) {
+	// For text, substr counts characters. For a blob, it counts bytes, and it
+	// doesn't stop at a zero byte. SQLite counts from 1.
+	if err := d.ctx.QueryRow(`
+	SELECT
+		octet_length(contents),
+		substr(CAST(contents AS BLOB), ?, ?)
+	FROM
+		entries
+	WHERE
+		id = ?`, offset+1, length, id).Scan(&size, &piece); err != nil {
 		if err == sql.ErrNoRows {
-			return "", store.EntryNotFoundError{ID: id}
+			return nil, 0, store.EntryNotFoundError{ID: id}
 		}
-		return "", err
+		return nil, 0, err
 	}
-	return contents, nil
+	return piece, size, nil
 }
 
 func (d db) InsertEntry(id string, contents string) error {

@@ -217,11 +217,11 @@ func TestStartupReclaimsWriteAheadLogLeftByOlderVersions(t *testing.T) {
 	if got := walSize(t, dbPath); got > 1*mib {
 		t.Fatalf("write-ahead log is %d bytes after startup, want it truncated", got)
 	}
-	contents, err := s.GetEntry("id002999")
+	contents, _, err := s.ReadEntry("id002999", 0, 20)
 	if err != nil {
 		t.Fatalf("entry written before the restart is missing: %v", err)
 	}
-	if !strings.HasPrefix(contents, "log line") {
-		t.Fatalf("unexpected contents %q", contents[:20])
+	if !strings.HasPrefix(string(contents), "log line") {
+		t.Fatalf("unexpected contents %q", contents)
 	}
 }
