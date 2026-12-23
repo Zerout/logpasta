@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 )
 
@@ -28,6 +29,21 @@ func optionWarnings(ignored []string, perMinuteLimit int, maxPasteMiB int64) []s
 	if maxPasteMiB < 1 || maxPasteMiB > math.MaxInt64/bytesPerMiB {
 		warnings = append(warnings, fmt.Sprintf(
 			"the maximum paste size is %d MiB, so every upload will be rejected. Set LP_MAX_SIZE to 1 or more", maxPasteMiB))
+	}
+	return warnings
+}
+
+// proxyWarnings describes settings for reverse proxies that are probably
+// mistakes. variable is the value of LP_BEHIND_PROXY.
+func proxyWarnings(variable string, behindProxy bool, clientIPHeader string) []string {
+	var warnings []string
+	yes := []string{"1", "t", "true", "y", "yes", "on"}
+	if behindProxy && !slices.Contains(yes, strings.ToLower(strings.TrimSpace(variable))) {
+		warnings = append(warnings, fmt.Sprintf(
+			"LP_BEHIND_PROXY is %q, which counts as yes. If there is no reverse proxy, visitors can now fake their address. Set it to y or n", variable))
+	}
+	if clientIPHeader != "" && !behindProxy {
+		warnings = append(warnings, "ignoring LP_CLIENT_IP_HEADER, because LP_BEHIND_PROXY isn't set to y")
 	}
 	return warnings
 }

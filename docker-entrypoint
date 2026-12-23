@@ -23,12 +23,13 @@ is_litestream_enabled() {
 IS_LITESTREAM_ENABLED="$(is_litestream_enabled)"
 readonly IS_LITESTREAM_ENABLED
 
-# Print a URL with any credentials removed, so that replica URLs such as
-# sftp://user:password@host/path never end up in the logs.
+# Print a URL without its credentials and without the settings after the question
+# mark, because replica URLs such as sftp://user:password@host/path or
+# s3://bucket/path?sse-customer-key=key must never end up in the logs.
 redact_url_credentials() {
   local url="$1"
   if [[ "${url}" != *://* ]]; then
-    echo "${url}"
+    echo "${url%%\?*}"
     return
   fi
   local scheme="${url%%://*}://"
@@ -38,7 +39,11 @@ redact_url_credentials() {
   if [[ "${authority}" == *@* ]]; then
     authority="***@${authority##*@}"
   fi
-  echo "${scheme}${authority}${path}"
+  local address="${authority}${path}"
+  if [[ "${address}" == *\?* ]]; then
+    address="${address%%\?*}?***"
+  fi
+  echo "${scheme}${address}"
 }
 
 # Print the scheme of a replica URL, such as "s3" or "sftp". Litestream treats

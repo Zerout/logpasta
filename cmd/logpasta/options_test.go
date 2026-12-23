@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 	"log"
 	"net/http"
 	"net/http/httptest"
@@ -107,6 +108,29 @@ func TestHandlerUsesTheRightClientIP(t *testing.T) {
 			}
 			if got := strings.Contains(errorLog.String(), "WARNING"); got != tt.warningWant {
 				t.Errorf("warned about a proxy: %v, want %v", got, tt.warningWant)
+			}
+		})
+	}
+}
+
+func TestProxyWarnings(t *testing.T) {
+	for _, tt := range []struct {
+		variable       string
+		behindProxy    bool
+		clientIPHeader string
+		want           string
+	}{
+		{variable: "", behindProxy: false},
+		{variable: "no", behindProxy: false},
+		{variable: "y", behindProxy: true, clientIPHeader: "X-Real-IP"},
+		{variable: " TRUE ", behindProxy: true},
+		{variable: "flase", behindProxy: true, want: `LP_BEHIND_PROXY is "flase"`},
+		{variable: "n", behindProxy: false, clientIPHeader: "X-Real-IP", want: "ignoring LP_CLIENT_IP_HEADER"},
+	} {
+		t.Run(fmt.Sprintf("%q with header %q", tt.variable, tt.clientIPHeader), func(t *testing.T) {
+			got := strings.Join(proxyWarnings(tt.variable, tt.behindProxy, tt.clientIPHeader), "\n")
+			if (tt.want == "") != (got == "") || !strings.Contains(got, tt.want) {
+				t.Errorf("warnings=%q, want=%q", got, tt.want)
 			}
 		})
 	}

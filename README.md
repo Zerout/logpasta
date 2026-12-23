@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/Zerout/logpasta/actions/workflows/ci.yml/badge.svg)](https://github.com/Zerout/logpasta/actions/workflows/ci.yml)
 [![Docker Pulls](https://img.shields.io/docker/pulls/zeroutin/logpasta)](https://hub.docker.com/r/zeroutin/logpasta/)
-[![License](http://img.shields.io/:license-mit-blue.svg?style=flat-square)](LICENSE)
+[![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 A minimalist web service for uploading and sharing log files.
 
@@ -27,7 +27,7 @@ PORT=3001 go run ./cmd/logpasta
 
 ### From release binaries
 
-Releases from 0.4.4 onwards include the LogPasta server for Linux on amd64, arm64 and armv7, as a single static binary, and a `SHA256SUMS` file for verifying your download. (Earlier binaries serve their homepage only when started next to the `views/` directory from the source tree.) The archives also contain the license texts of LogPasta and of the code it includes. In the Docker image, you'll find those in `/app/licenses`.
+Releases from 0.4.4 onwards include the LogPasta server for Linux on amd64, arm64 and armv7, as a single static binary, and a `SHA256SUMS` file for verifying your download. (Earlier binaries serve their homepage only when started next to the `views/` directory from the source tree.) Since 0.4.5, the archives also contain the license texts of LogPasta and of the code it includes. In the Docker image, you'll find those in `/app/licenses`.
 
 ```bash
 VERSION=0.4.5
@@ -91,7 +91,7 @@ This is the quickest way to try LogPasta. For a permanent installation, use the 
 
 ### From Docker, without root
 
-With this setup, LogPasta runs as an ordinary user instead of root, can write only to its data folder, and can use at most 512 MB of memory.
+With this setup, LogPasta runs as an ordinary user instead of root, can write only to its data folder, and can use at most 512 MB of memory. Docker keeps at most 100 MB of its log.
 
 First, create the data folder and give it to a user ID that no account on your server uses, here 10001. Nobody else can read the folder then, which matters because logs often contain secrets:
 
@@ -112,6 +112,7 @@ docker run \
   --cap-drop ALL \
   --security-opt no-new-privileges \
   --memory 512m \
+  --log-driver local \
   -e "PORT=3001" \
   -e "LP_PER_MINUTE_LIMIT=10" \
   -p 127.0.0.1:3001:3001/tcp \
@@ -132,6 +133,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     mem_limit: 512m
+    logging: { driver: local }
     restart: unless-stopped
     environment:
       PORT: "3001"
@@ -229,7 +231,7 @@ The old `generations/` backup files are left in place by Litestream 0.5. Once yo
 
 #### If you ran LogPasta 0.4.2
 
-If you built and ran LogPasta 0.4.2 with a Google Cloud Storage, Azure Blob Storage or SFTP replica, and it started without your existing pastes, they are still in the old `generations/` folder of your replica. LogPasta 0.4.3 won't restore them automatically, because 0.4.2 has already written a v0.5 backup, which LogPasta now prefers. To get a copy of your old pastes, restore them with the bundled Litestream 0.3.14, passing the same credentials you run LogPasta with:
+If you built and ran LogPasta 0.4.2 with a Google Cloud Storage, Azure Blob Storage or SFTP replica, and it started without your existing pastes, they are still in the old `generations/` folder of your replica. LogPasta 0.4.3 and later won't restore them automatically, because 0.4.2 has already written a v0.5 backup, which LogPasta now prefers. To get a copy of your old pastes, restore them with the bundled Litestream 0.3.14, passing the same credentials you run LogPasta with:
 
 ```bash
 mkdir -p /tmp/logpasta-restore
@@ -250,9 +252,9 @@ You can customize your site with environment variables. Here's an example that u
 ```bash
 docker run \
   -e "PORT=3001" \
-  -e "LP_TITLE=My Cool Log Pasting Service" \
-  -e "LP_SUBTITLE=Upload all your logs for FooBar here" \
-  -e "LP_FOOTER=<h2>Notice</h2><p>Only cool users can share logs here.</p>" \
+  -e "LP_TITLE=Example Logs" \
+  -e "LP_SUBTITLE=Upload logs for our support team" \
+  -e "LP_FOOTER=<h2>Notice</h2><p>Please remove passwords before you upload a log.</p>" \
   -e "LP_SHOW_DOCS=false" \
   -e "LP_PER_MINUTE_LIMIT=5" \
   -p 3001:3001/tcp \
@@ -272,6 +274,7 @@ Anyone who knows a paste's URL can read it, and logs often contain secrets, so t
 - **Protect your proxy's logs too.** Anyone who knows a paste's link can read it. LogPasta shortens these links in its own log, but reverse proxies such as nginx log them in full.
 - **Keep your data.** Mount a volume on `/app/data` or set up Litestream (`DB_REPLICA_URL`). Otherwise, removing or recreating the container, for example to upgrade it, deletes every paste.
 - **Limit uploads.** Uploads are unlimited by default and kept forever. Use `LP_PER_MINUTE_LIMIT`, or rate-limit in your proxy as in the example below.
+- **Limit the log.** Normally, Docker never deletes a container's log, so it can grow until the disk is full. With `--log-driver local`, as in the [setup without root](#from-docker-without-root), Docker keeps only the newest 100 MB.
 - **Stop it gracefully.** Use `docker stop` (not `docker kill` or `docker rm -f`), so that with Litestream the newest pastes are synced to your bucket before the container exits.
 - **Stay up to date.** For a new version, change the version number in your `docker run` command, and stop, remove and start the container. With Docker Compose, change it in `compose.yaml` and run `docker compose up -d`. If you build the image yourself, rebuild regularly with `docker build --pull` to pick up security fixes in the base image.
 - **Don't run it as root.** The Docker image starts LogPasta as root inside the container unless you choose another user. The [setup without root](#from-docker-without-root) explains how.
@@ -285,18 +288,18 @@ Behind a proxy, all requests reach LogPasta from the proxy's address. Unless Log
 
 Set exactly what the table says for your proxy:
 
-| Proxy   | Variables for LogPasta                                  | Proxy configuration                        |
-| ------- | ------------------------------------------------------- | ------------------------------------------ |
-| nginx   | `LP_BEHIND_PROXY=y` and `LP_CLIENT_IP_HEADER=X-Real-IP` | `proxy_set_header X-Real-IP $remote_addr;` |
-| Caddy   | `LP_BEHIND_PROXY=y`                                     | Nothing to add                             |
-| Traefik | `LP_BEHIND_PROXY=y`                                     | Nothing to add                             |
-| Apache  | `LP_BEHIND_PROXY=y`                                     | Nothing to add                             |
-| HAProxy | `LP_BEHIND_PROXY=y`                                     | `option forwardfor`                        |
+| Proxy   | Variables for LogPasta                                  | Proxy configuration    |
+| ------- | ------------------------------------------------------- | ---------------------- |
+| nginx   | `LP_BEHIND_PROXY=y` and `LP_CLIENT_IP_HEADER=X-Real-IP` | See the example below  |
+| Caddy   | `LP_BEHIND_PROXY=y`                                     | Nothing to add         |
+| Traefik | `LP_BEHIND_PROXY=y`                                     | Nothing to add         |
+| Apache  | `LP_BEHIND_PROXY=y`                                     | `ProxyPreserveHost On` |
+| HAProxy | `LP_BEHIND_PROXY=y`                                     | `option forwardfor`    |
 
 LogPasta trusts what the header says, so a wrong setting lets visitors fake their address and get around the upload limit:
 
 - Set these variables only if visitors can't reach LogPasta without the proxy.
-- Set `LP_CLIENT_IP_HEADER` only to a header that your proxy always overwrites. For example, nginx does that with `X-Real-IP` if you configure it as above, but Caddy passes on whatever the visitor sends in it.
+- Set `LP_CLIENT_IP_HEADER` only to a header that your proxy always overwrites. For example, nginx does that with `X-Real-IP` if you configure it as below, but Caddy passes on whatever the visitor sends in it.
 - If a service such as Cloudflare is in front of your proxy, your proxy sees only the address of that service. Use the header that the service sets, for Cloudflare `LP_CLIENT_IP_HEADER=CF-Connecting-IP`, and make sure that nobody can reach your proxy without the service.
 
 To check your setup, send a request with a fake address through the proxy. The log must show your own address, not `203.0.113.9`:
@@ -317,6 +320,7 @@ docker run \
   --cap-drop ALL \
   --security-opt no-new-privileges \
   --memory 512m \
+  --log-driver local \
   -e "PORT=3001" \
   -e "LP_BEHIND_PROXY=y" \
   -e "LP_CLIENT_IP_HEADER=X-Real-IP" \
@@ -407,13 +411,13 @@ docker logs logpasta 2>&1 | grep -E 'Settings|WARNING'
 | `LP_FOOTER`                    | Footer of the homepage, which may contain HTML                                                                                                                                                               | None                                                   |
 | `LP_SHOW_DOCS`                 | Whether the homepage explains how to upload from the command line and with JavaScript                                                                                                                        | `true`                                                 |
 | `LP_PER_MINUTE_LIMIT`          | Uploads that an IP may make in a burst. It then regains one per minute. IPv6 clients are grouped by /64. `0` means no limit                                                                                  | `0`                                                    |
-| `LP_MAX_SIZE`                  | Maximum size of a paste in MiB                                                                                                                                                                               | `2`                                                    |
+| `LP_MAX_SIZE`                  | Maximum size of a paste in MiB. While LogPasta saves a paste, it needs about twice that much memory                                                                                                          | `2`                                                    |
 | `LP_BEHIND_PROXY`              | Whether visitors can reach LogPasta only through a reverse proxy. LogPasta then uses the address that the proxy reports, and returns `https://` links. See [Behind a reverse proxy](#behind-a-reverse-proxy) | `false`                                                |
 | `LP_CLIENT_IP_HEADER`          | Header in which the reverse proxy reports the visitor's address. See [Behind a reverse proxy](#behind-a-reverse-proxy)                                                                                       | Last address in `X-Forwarded-For`, or else `X-Real-IP` |
 | `DB_REPLICA_URL`               | Where Litestream replicates the database, such as `s3://your-bucket-name/db`                                                                                                                                 | None                                                   |
 | `DB_SYNC_INTERVAL`             | How often Litestream replicates changes                                                                                                                                                                      | `10s`                                                  |
 | `LITESTREAM_REGION`            | AWS region of your S3 bucket                                                                                                                                                                                 | None                                                   |
-| `LITESTREAM_ACCESS_KEY_ID`     | AWS access key ID of an IAM role with access to the bucket                                                                                                                                                   | None                                                   |
+| `LITESTREAM_ACCESS_KEY_ID`     | AWS access key ID of an IAM user with access to the bucket                                                                                                                                                   | None                                                   |
 | `LITESTREAM_SECRET_ACCESS_KEY` | AWS secret access key that belongs to it                                                                                                                                                                     | None                                                   |
 
 For `LP_SHOW_DOCS` and `LP_BEHIND_PROXY`, `yes`, `y`, `on` and `1` also mean `true`, and `no`, `n`, `off` and `0` also mean `false`.
