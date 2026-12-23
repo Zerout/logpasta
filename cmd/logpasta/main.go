@@ -32,7 +32,7 @@ func main() {
 	showDocs := flag.Bool("showdocs",
 		true, "whether to display usage information on homepage")
 	perMinuteLimit := flag.Int("perminutelimit",
-		0, "number of pastes to allow per IP per minute (set to 0 to disable rate limiting)")
+		0, "uploads that an IP may make in a burst, before it regains one per minute (0 means no limit)")
 	maxPasteMiB := flag.Int64("maxsize", 2, "max file size as MiB")
 
 	if err := setFlagsFromEnvironment(flag.CommandLine, os.Getenv); err != nil {
@@ -47,6 +47,9 @@ func main() {
 	}
 	behindProxy := handlers.BehindProxy()
 	clientIPHeader := os.Getenv("LP_CLIENT_IP_HEADER")
+	for _, warning := range proxyWarnings(os.Getenv("LP_BEHIND_PROXY"), behindProxy, clientIPHeader) {
+		log.Printf("WARNING: %s", warning)
+	}
 	log.Print(settingsSummary(*perMinuteLimit, *maxPasteMiB, behindProxy, clientIPHeader))
 
 	maxCharLimit := *maxPasteMiB * bytesPerMiB

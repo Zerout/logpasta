@@ -44,11 +44,23 @@ func writeAccessLogLine(out io.Writer, p gorilla.LogFormatterParams) {
 	if _, err := fmt.Fprintf(out, "%s - - [%s] %q %d %d\n",
 		clientIP,
 		p.TimeStamp.Format("02/Jan/2006:15:04:05 -0700"),
-		fmt.Sprintf("%s %s %s", p.Request.Method, uri, p.Request.Proto),
+		fmt.Sprintf("%s %s %s", shortenForLog(p.Request.Method), shortenForLog(uri), p.Request.Proto),
 		p.StatusCode,
 		p.Size); err != nil {
 		log.Printf("failed to write access log: %v", err)
 	}
+}
+
+// maxLoggedText is how much of a client's text a log entry can contain.
+const maxLoggedText = 2048
+
+// shortenForLog cuts off text that comes from a client. Otherwise, clients could
+// fill up the disk with long log entries.
+func shortenForLog(text string) string {
+	if len(text) <= maxLoggedText {
+		return text
+	}
+	return text[:maxLoggedText] + "..."
 }
 
 // shortenEntryId returns enough of a paste's ID to recognize it in the log, but

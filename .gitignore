@@ -16,6 +16,3 @@ bin/
 
 # Test coverage reports
 .coverage.*
-
-# Folders for sharing data with AI agents.
-/reference

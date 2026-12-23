@@ -17,7 +17,7 @@ set -x
 set -o pipefail
 
 full_test=""
-# Without netgo and osusergo, compilation fails under Nix.
+# Test with the same tags as the release build.
 go_test_flags=("-tags=netgo,osusergo")
 readonly COVERAGE_FILE_RAW=".coverage.out"
 readonly COVERAGE_FILE_HTML=".coverage.html"

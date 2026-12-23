@@ -43,7 +43,7 @@ func (s defaultServer) pasteGet() http.HandlerFunc {
 				http.Error(w, "entry not found", http.StatusNotFound)
 				return
 			}
-			log.Printf("failed to retrieve entry %q from datastore: %v", shortenEntryId(id), err)
+			log.Printf("failed to retrieve entry %q from datastore: %v", shortenForLog(shortenEntryId(id)), err)
 			http.Error(w, "failed to retrieve entry", http.StatusInternalServerError)
 			return
 		}
@@ -110,14 +110,9 @@ func (s defaultServer) pastePut() http.HandlerFunc {
 func (s defaultServer) pastePost() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, s.maxCharLimit+1024)
-		form, err := r.MultipartReader()
-		if err != nil {
-			respondToFailedUpload(w, err, "no valid multipart/form-data found")
-			return
-		}
 		paste := &upload{folder: s.uploadFolder}
 		defer paste.close()
-		if err := receiveForm(form, paste); err == errNoPasteInForm {
+		if err := receiveForm(r, paste); err == errNoPasteInForm {
 			respondToFailedUpload(w, err, "form data or file is required")
 			return
 		} else if err != nil {
@@ -188,10 +183,14 @@ func (s defaultServer) savePaste(w http.ResponseWriter, paste *upload) (id strin
 // respondToFailedUpload blames the client with the given message, unless the
 // server itself couldn't store the upload.
 func respondToFailedUpload(w http.ResponseWriter, err error, message string) {
-	log.Printf("failed to receive upload: %v", err)
+	// The error can quote what the client sent.
+	log.Printf("failed to receive upload: %q", shortenForLog(err.Error()))
 	if errors.Is(err, errTemporaryFile) {
 		http.Error(w, "can't save entry", http.StatusInternalServerError)
 		return
+	}
+	if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
+		message = "body too long"
 	}
 	http.Error(w, message, http.StatusBadRequest)
 }

@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"log"
 	"mime/multipart"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -24,9 +25,14 @@ const temporaryFilePattern = "logpasta-upload-*.tmp"
 // the same limit that Go's own form parser has.
 const maxFormParts = 1000
 
+// maxPartHeader is how much a client can send before the contents of a form's
+// next part begin. Real headers have a few hundred bytes.
+const maxPartHeader = 16 * 1024
+
 var (
-	errTemporaryFile = errors.New("can't use temporary file")
-	errNoPasteInForm = errors.New("form contains neither a value nor a file")
+	errTemporaryFile     = errors.New("can't use temporary file")
+	errNoPasteInForm     = errors.New("form contains neither a value nor a file")
+	errPartHeaderTooLong = errors.New("form has a part with too long a header")
 )
 
 // upload receives a paste from a client. A slow client can take minutes to send
@@ -119,12 +125,48 @@ func deleteLeftoverUploads(folder string) {
 	}
 }
 
+// formBody is the body of a request that contains a form. Go's form parser keeps
+// the header of a part in memory until the client has sent all of it, so
+// formBody delivers at most maxPartHeader bytes while the parser reads a header.
+type formBody struct {
+	io.ReadCloser
+	inHeader   bool
+	headerLeft int
+}
+
+func (b *formBody) Read(p []byte) (int, error) {
+	if !b.inHeader {
+		return b.ReadCloser.Read(p)
+	}
+	if b.headerLeft == 0 {
+		return 0, errPartHeaderTooLong
+	}
+	n, err := b.ReadCloser.Read(p[:min(len(p), b.headerLeft)])
+	b.headerLeft -= n
+	return n, err
+}
+
+// nextPart returns the form's next part. The caller must have read the one
+// before it to the end.
+func (b *formBody) nextPart(form *multipart.Reader) (*multipart.Part, error) {
+	b.inHeader, b.headerLeft = true, maxPartHeader
+	defer func() { b.inHeader = false }()
+	return form.NextPart()
+}
+
 // receiveForm receives the paste from a form. That is the form's first value,
 // or its first file if it has no values.
-func receiveForm(form *multipart.Reader, paste *upload) error {
+func receiveForm(r *http.Request, paste *upload) error {
+	body := &formBody{ReadCloser: r.Body}
+	r.Body = body
+	form, err := r.MultipartReader()
+	if err != nil {
+		return err
+	}
+
 	hasValue, hasFile := false, false
 	for parts := 1; ; parts++ {
-		part, err := form.NextPart()
+		part, err := body.nextPart(form)
 		if err == io.EOF {
 			if !hasValue && !hasFile {
 				return errNoPasteInForm
@@ -140,6 +182,9 @@ func receiveForm(form *multipart.Reader, paste *upload) error {
 
 		isFile := part.FileName() != ""
 		if part.FormName() == "" || hasValue || (isFile && hasFile) {
+			if _, err := io.Copy(io.Discard, part); err != nil {
+				return err
+			}
 			continue
 		}
 		if hasFile {

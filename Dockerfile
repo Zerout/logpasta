@@ -31,25 +31,33 @@ FROM scratch AS artifact
 COPY --from=backend_builder \
   /app/bin/logpasta /app/LICENSE /app/bin/THIRD_PARTY_LICENSES.txt ./
 
-# Build Litestream from its unmodified release source with the same Go
-# toolchain as LogPasta, so the binary gets current Go security fixes.
+# Build Litestream from its release source with the same Go toolchain as
+# LogPasta, so the binary gets current Go security fixes.
 FROM golang:1.27.5 AS litestream_builder
 
 ARG litestream_version
 
-# The version is pinned via ${litestream_version}, which hadolint can't see.
-# hadolint ignore=DL3062
-RUN CGO_ENABLED=1 go install \
+RUN go mod download "github.com/benbjohnson/litestream@${litestream_version}" && \
+    cp -R "$(go env GOMODCACHE)/github.com/benbjohnson/litestream@${litestream_version}/." /src && \
+    chmod -R u+w /src
+
+WORKDIR /src
+
+# Litestream 0.5.21 uses go-jose 4.1.4, which has known vulnerabilities. It
+# doesn't call the affected code, but image scanners report it. Remove "go get"
+# once Litestream itself uses go-jose 4.1.6 or later.
+RUN go get github.com/go-jose/go-jose/v4@v4.1.6 && \
+    CGO_ENABLED=1 go build \
       -trimpath \
       -tags osusergo,netgo,sqlite_omit_load_extension \
       -ldflags "-s -w -X 'main.Version=${litestream_version}' -extldflags '-static'" \
-      "github.com/benbjohnson/litestream/cmd/litestream@${litestream_version}"
+      -o /go/bin/litestream \
+      ./cmd/litestream
 
 COPY ./dev-scripts/collect-licenses /usr/local/bin/
 RUN mkdir /licenses && \
     collect-licenses /go/bin/litestream /licenses/THIRD_PARTY_LICENSES.txt && \
-    cp "$(go list -m -f '{{.Dir}}' "github.com/benbjohnson/litestream@${litestream_version}")/LICENSE" \
-      /licenses/
+    cp LICENSE /licenses/
 
 # TEMPORARY: remove this stage, /app/litestream-legacy and the
 # litestream-legacy directory before LogPasta 0.5.0 (see
