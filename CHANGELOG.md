@@ -13,6 +13,9 @@ This release fixes several security problems and makes LogPasta easier to run sa
 ### Security
 
 - Slow clients use much less of the server's memory. LogPasta kept a whole paste in memory until the client had sent or received all of it, so many slow or simultaneous clients could crash it. Now, uploads larger than 64 KiB go to a temporary file in the data folder while they arrive, and downloads are read from the database in pieces. In tests, a crash took about ten times as many connections as before. The nginx example in the README limits those, too.
+- Long requests can no longer fill up the disk through the log: an entry contains at most 2 KiB of each text that a client sends. The README shows how to limit the size of Docker's log.
+- If `DB_REPLICA_URL` contains an encryption key, it no longer appears in the log.
+- Updated the `go-jose` library in the bundled Litestream to 4.1.6, which fixes GO-2026-6810, GO-2026-6811, GO-2026-6812 and GO-2026-6813, known issues in 0.4.3 and 0.4.4. Litestream doesn't use the affected code.
 - `LP_BEHIND_PROXY=false`, `no`, `0` and `off` now mean that there is no proxy. Before, any value turned proxy mode on, which let clients forge their IP address and evade the upload limit.
 - New pastes get links with 10 random characters instead of 8, which makes them about 4,000 times harder to guess. Existing links keep working.
 - The access log shortens links to pastes, because anyone who knows a link can read the paste. Clients can no longer write fake lines to the log when they reach LogPasta without a proxy.
@@ -26,6 +29,7 @@ This release fixes several security problems and makes LogPasta easier to run sa
 - Documented how to run the Docker image without root, with a read-only file system and a memory limit, using `docker run` or Docker Compose, and how to switch to this setup.
 - LogPasta logs its settings when it starts, and warns about options that it ignores or that make no sense. For example, it ignores everything after `-showdocs false`, which must be written as `-showdocs=false`.
 - LogPasta warns if a request seems to come through a reverse proxy that it hasn't been told about, or if it can't write to its database.
+- LogPasta warns if the value of `LP_BEHIND_PROXY` is unclear, or if `LP_CLIENT_IP_HEADER` has no effect because `LP_BEHIND_PROXY` isn't set.
 - The release archives and the Docker image contain the license texts of LogPasta, Litestream and the code they include. The archives used to contain only the binary.
 - A [security policy](https://github.com/Zerout/logpasta/blob/master/SECURITY.md) and a [contribution guide](https://github.com/Zerout/logpasta/blob/master/CONTRIBUTING.md).
 
@@ -42,11 +46,16 @@ This release fixes several security problems and makes LogPasta easier to run sa
 
 - With Litestream, LogPasta now leaves checkpoints of the database to Litestream even while it handles several requests at once.
 - Folders of static files no longer show a listing, and malformed static paths are answered with 404 instead of 500.
+- If a paste is too large, the error always says so.
 
 ### Removed
 
 - The outdated deployment guides for Heroku and Google Cloud Run. The last version is [in the 0.4.4 source code](https://github.com/Zerout/logpasta/tree/0.4.4/docs/deployment).
 - The Nix development environment and `dev-scripts/enable-multiarch-docker`, which nothing used anymore.
+
+### Known issues
+
+- `govulncheck` reports two advisories without a fix (GO-2022-0635, GO-2022-0646) for the bundled Litestream 0.3.14, in a package that Litestream doesn't use. LogPasta 0.5.0 will no longer include Litestream 0.3.14.
 
 ## [0.4.4] - 2026-12-21
 
