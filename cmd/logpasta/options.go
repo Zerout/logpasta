@@ -9,6 +9,10 @@ import (
 
 const bytesPerMiB = 1024 * 1024
 
+// maxStorableMiB is the size of the largest paste that fits into the database,
+// because a row in SQLite can have at most 1,000,000,000 bytes.
+const maxStorableMiB = 1_000_000_000 / bytesPerMiB
+
 // optionWarnings describes command-line options that don't do what the operator
 // probably intended, which would otherwise go unnoticed. ignored contains the
 // arguments left over after parsing the options.
@@ -29,6 +33,9 @@ func optionWarnings(ignored []string, perMinuteLimit int, maxPasteMiB int64) []s
 	if maxPasteMiB < 1 || maxPasteMiB > math.MaxInt64/bytesPerMiB {
 		warnings = append(warnings, fmt.Sprintf(
 			"the maximum paste size is %d MiB, so every upload will be rejected. Set LP_MAX_SIZE to 1 or more", maxPasteMiB))
+	} else if maxPasteMiB > maxStorableMiB {
+		warnings = append(warnings, fmt.Sprintf(
+			"the maximum paste size is %d MiB, but the database can't store pastes of more than %d MiB. Set LP_MAX_SIZE to %d or less", maxPasteMiB, maxStorableMiB, maxStorableMiB))
 	}
 	return warnings
 }
