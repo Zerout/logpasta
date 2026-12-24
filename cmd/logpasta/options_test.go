@@ -2,12 +2,15 @@ package main
 
 import (
 	"bytes"
+	"database/sql"
 	"fmt"
 	"log"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/mattn/go-sqlite3"
 )
 
 func TestOptionWarnings(t *testing.T) {
@@ -57,6 +60,15 @@ func TestOptionWarnings(t *testing.T) {
 			want:        []string{"paste size is 99999999999999 MiB"},
 		},
 		{
+			description: "largest paste size that the database can store",
+			maxPasteMiB: 953,
+		},
+		{
+			description: "paste size that the database can't store",
+			maxPasteMiB: 954,
+			want:        []string{"the database can't store pastes of more than 953 MiB"},
+		},
+		{
 			description:    "several mistakes",
 			ignored:        []string{"typo"},
 			perMinuteLimit: -1,
@@ -75,6 +87,31 @@ func TestOptionWarnings(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestMaxStorableSizeIsWhatSQLiteAllows(t *testing.T) {
+	db, err := sql.Open("sqlite3", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	conn, err := db.Conn(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+
+	var maxRowSize int
+	if err := conn.Raw(func(c any) error {
+		maxRowSize = c.(*sqlite3.SQLiteConn).GetLimit(sqlite3.SQLITE_LIMIT_LENGTH)
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	if got, want := maxStorableMiB, maxRowSize/bytesPerMiB; got != want {
+		t.Errorf("maxStorableMiB=%d, but SQLite stores up to %d MiB", got, want)
 	}
 }
 
