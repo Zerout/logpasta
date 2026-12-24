@@ -20,7 +20,7 @@ var flagVariables = map[string]string{
 }
 
 // otherVariables are LogPasta's environment variables that don't have a flag.
-var otherVariables = []string{"LP_BEHIND_PROXY", "LP_CLIENT_IP_HEADER"}
+var otherVariables = []string{"LP_BEHIND_PROXY", "LP_CLIENT_IP_HEADER", "LP_BASE_URL"}
 
 // setFlagsFromEnvironment sets each flag that has a value in the environment.
 // Call it before parsing the command line, so that flags take precedence.

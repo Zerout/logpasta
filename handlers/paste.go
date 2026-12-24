@@ -127,7 +127,7 @@ func (s defaultServer) pastePost() http.HandlerFunc {
 		}
 
 		w.Header().Set("Content-Type", "text/plain")
-		resultURL := fmt.Sprintf("%s/%s\n", baseURLFromRequest(r), id)
+		resultURL := fmt.Sprintf("%s/%s\n", s.baseURL(r), id)
 		if _, err := w.Write([]byte(resultURL)); err != nil {
 			log.Printf("failed to write response: %v", err)
 		}
@@ -193,6 +193,16 @@ func respondToFailedUpload(w http.ResponseWriter, err error, message string) {
 		message = "body too long"
 	}
 	http.Error(w, message, http.StatusBadRequest)
+}
+
+// baseURL returns what the link to a new paste starts with. Without a configured
+// address, that depends on the request, so a client can choose the host in the
+// link that it gets back.
+func (s defaultServer) baseURL(r *http.Request) string {
+	if s.siteProps.BaseURL != "" {
+		return s.siteProps.BaseURL
+	}
+	return baseURLFromRequest(r)
 }
 
 func baseURLFromRequest(r *http.Request) string {

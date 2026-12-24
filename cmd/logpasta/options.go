@@ -58,7 +58,7 @@ func quoteAll(args []string) string {
 
 // settingsSummary describes the settings in effect, so that operators can check
 // in the log whether their options were understood.
-func settingsSummary(perMinuteLimit int, maxPasteMiB int64, behindProxy bool, clientIPHeader string) string {
+func settingsSummary(perMinuteLimit int, maxPasteMiB int64, behindProxy bool, clientIPHeader, baseURL string) string {
 	uploadLimit := "no upload limit"
 	if perMinuteLimit != 0 {
 		uploadLimit = fmt.Sprintf("upload limit %d per client", perMinuteLimit)
@@ -70,5 +70,9 @@ func settingsSummary(perMinuteLimit int, maxPasteMiB int64, behindProxy bool, cl
 			proxy = fmt.Sprintf("behind a proxy that reports client IPs in %s", clientIPHeader)
 		}
 	}
-	return fmt.Sprintf("Settings: pastes up to %d MiB, %s, %s", maxPasteMiB, uploadLimit, proxy)
+	summary := fmt.Sprintf("Settings: pastes up to %d MiB, %s, %s", maxPasteMiB, uploadLimit, proxy)
+	if baseURL != "" {
+		summary += fmt.Sprintf(", links start with %s", baseURL)
+	}
+	return summary
 }
