@@ -57,12 +57,26 @@ func WarnAboutProxy(next http.Handler) http.Handler {
 // falling back to X-Real-IP.
 //
 // The value must be a valid IP address, or the TCP peer address is kept. The
-// request's host and scheme are never changed.
+// first time that happens, the handler logs a warning: if the proxy doesn't
+// report addresses, all visitors look like a single client. The request's host
+// and scheme are never changed.
 func ProxyIPHeadersHandler(next http.Handler, clientIPHeader string) http.Handler {
+	expected := "X-Forwarded-For or X-Real-IP"
+	if clientIPHeader != "" {
+		expected = clientIPHeader
+	}
+	var once sync.Once
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if ip, ok := clientIPFromHeaders(r.Header, clientIPHeader); ok {
 			// Keep the "ip:port" form that net/http uses for RemoteAddr.
 			r.RemoteAddr = netip.AddrPortFrom(ip, 0).String()
+		} else {
+			once.Do(func() {
+				log.Printf("WARNING: a request arrived without a visitor's address in the header %s. "+
+					"If it came through your reverse proxy, the proxy must send this header, or the log and the upload limit can't tell visitors apart. "+
+					"The section \"Behind a reverse proxy\" in the README explains how. "+
+					"If it came from somewhere else, such as a health check, ignore this warning", expected)
+			})
 		}
 		next.ServeHTTP(w, r)
 	})

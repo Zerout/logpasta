@@ -184,6 +184,56 @@ func TestBehindProxy(t *testing.T) {
 	}
 }
 
+func TestProxyThatReportsNoAddressesIsNoticed(t *testing.T) {
+	for _, tt := range []struct {
+		description    string
+		clientIPHeader string
+		header         string
+		value          string
+		warningWant    string
+	}{
+		{description: "X-Forwarded-For", header: "X-Forwarded-For", value: "192.0.2.7"},
+		{description: "X-Real-IP", header: "X-Real-IP", value: "192.0.2.7"},
+		{description: "configured header", clientIPHeader: "CF-Connecting-IP", header: "CF-Connecting-IP", value: "2001:db8::7"},
+		{description: "no header", header: "User-Agent", value: "dummy", warningWant: "in the header X-Forwarded-For or X-Real-IP."},
+		{description: "header without an address", header: "X-Forwarded-For", value: "SECRET\nunknown", warningWant: "in the header X-Forwarded-For or X-Real-IP."},
+		{description: "another header than the configured one", clientIPHeader: "X-Real-IP", header: "X-Forwarded-For", value: "192.0.2.7", warningWant: "in the header X-Real-IP."},
+	} {
+		t.Run(tt.description, func(t *testing.T) {
+			var out bytes.Buffer
+			defer log.SetOutput(log.Writer())
+			log.SetOutput(&out)
+
+			served := 0
+			h := ProxyIPHeadersHandler(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+				served++
+			}), tt.clientIPHeader)
+			for range 3 {
+				r := httptest.NewRequest(http.MethodGet, "/", nil)
+				r.Header.Set(tt.header, tt.value)
+				h.ServeHTTP(httptest.NewRecorder(), r)
+			}
+
+			if got, want := served, 3; got != want {
+				t.Errorf("served %d requests, want %d", got, want)
+			}
+			warnings := 0
+			if tt.warningWant != "" {
+				warnings = 1
+			}
+			if got, want := strings.Count(out.String(), "WARNING"), warnings; got != want {
+				t.Errorf("logged %d warnings, want %d: %s", got, want, out.String())
+			}
+			if !strings.Contains(out.String(), tt.warningWant) {
+				t.Errorf("log=%q, want it to contain %q", out.String(), tt.warningWant)
+			}
+			if strings.Contains(out.String(), "SECRET") {
+				t.Error("the warning repeats what the client sent")
+			}
+		})
+	}
+}
+
 func TestWarnAboutProxy(t *testing.T) {
 	for _, tt := range []struct {
 		description  string
