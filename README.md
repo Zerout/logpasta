@@ -309,6 +309,8 @@ curl -s -o /dev/null -H 'X-Forwarded-For: 203.0.113.9' -H 'X-Real-IP: 203.0.113.
 docker logs logpasta 2>&1 | tail -n 1
 ```
 
+If a request arrives without the visitor's address, LogPasta versions after 0.4.5 also log a warning.
+
 With `docker run`, set the variables with `-e`. For example, behind nginx on the same host, after preparing the data folder for the [setup without root](#from-docker-without-root):
 
 ```bash
