@@ -142,6 +142,7 @@ func TestSettingsSummary(t *testing.T) {
 		perMinuteLimit int
 		behindProxy    bool
 		clientIPHeader string
+		baseURL        string
 		want           string
 	}{
 		{
@@ -160,9 +161,14 @@ func TestSettingsSummary(t *testing.T) {
 			behindProxy: true,
 			want:        "Settings: pastes up to 2 MiB, no upload limit, behind a proxy that reports client IPs in X-Forwarded-For or X-Real-IP",
 		},
+		{
+			description: "address for links",
+			baseURL:     "https://paste.example.com",
+			want:        "Settings: pastes up to 2 MiB, no upload limit, not behind a proxy, links start with https://paste.example.com",
+		},
 	} {
 		t.Run(tt.description, func(t *testing.T) {
-			if got := settingsSummary(tt.perMinuteLimit, 2, tt.behindProxy, tt.clientIPHeader); got != tt.want {
+			if got := settingsSummary(tt.perMinuteLimit, 2, tt.behindProxy, tt.clientIPHeader, tt.baseURL); got != tt.want {
 				t.Errorf("got  %q\nwant %q", got, tt.want)
 			}
 		})

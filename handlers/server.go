@@ -38,6 +38,9 @@ type SiteProperties struct {
 	Subtitle   string
 	FooterHTML string
 	ShowDocs   bool
+	// BaseURL is what links to new pastes start with, without a slash at the
+	// end. If it is empty, links use the host that the client asked for.
+	BaseURL string
 }
 
 type defaultServer struct {

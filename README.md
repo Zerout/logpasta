@@ -302,6 +302,8 @@ LogPasta trusts what the header says, so a wrong setting lets visitors fake thei
 - Set `LP_CLIENT_IP_HEADER` only to a header that your proxy always overwrites. For example, nginx does that with `X-Real-IP` if you configure it as below, but Caddy passes on whatever the visitor sends in it.
 - If a service such as Cloudflare is in front of your proxy, your proxy sees only the address of that service. Use the header that the service sets, for Cloudflare `LP_CLIENT_IP_HEADER=CF-Connecting-IP`, and make sure that nobody can reach your proxy without the service.
 
+The links that command-line uploads get back contain the host name that the proxy passes on. If you want them to always start with the same address, set `LP_BASE_URL` to it, for example to `https://paste.example.com`. LogPasta 0.4.5 and earlier don't know this variable yet.
+
 To check your setup, send a request with a fake address through the proxy. The log must show your own address, not `203.0.113.9`:
 
 ```bash
@@ -414,6 +416,7 @@ docker logs logpasta 2>&1 | grep -E 'Settings|WARNING'
 | `LP_MAX_SIZE`                  | Maximum size of a paste in MiB. While LogPasta saves a paste, it needs about twice that much memory                                                                                                          | `2`                                                    |
 | `LP_BEHIND_PROXY`              | Whether visitors can reach LogPasta only through a reverse proxy. LogPasta then uses the address that the proxy reports, and returns `https://` links. See [Behind a reverse proxy](#behind-a-reverse-proxy) | `false`                                                |
 | `LP_CLIENT_IP_HEADER`          | Header in which the reverse proxy reports the visitor's address. See [Behind a reverse proxy](#behind-a-reverse-proxy)                                                                                       | Last address in `X-Forwarded-For`, or else `X-Real-IP` |
+| `LP_BASE_URL`                  | Address that links to new pastes start with, such as `https://paste.example.com`. See [Behind a reverse proxy](#behind-a-reverse-proxy)                                                                      | Host name in the request                               |
 | `DB_REPLICA_URL`               | Where Litestream replicates the database, such as `s3://your-bucket-name/db`                                                                                                                                 | None                                                   |
 | `DB_SYNC_INTERVAL`             | How often Litestream replicates changes                                                                                                                                                                      | `10s`                                                  |
 | `LITESTREAM_REGION`            | AWS region of your S3 bucket                                                                                                                                                                                 | None                                                   |

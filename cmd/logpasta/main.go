@@ -50,7 +50,11 @@ func main() {
 	for _, warning := range proxyWarnings(os.Getenv("LP_BEHIND_PROXY"), behindProxy, clientIPHeader) {
 		log.Printf("WARNING: %s", warning)
 	}
-	log.Print(settingsSummary(*perMinuteLimit, *maxPasteMiB, behindProxy, clientIPHeader))
+	baseURL, err := parseBaseURL(os.Getenv("LP_BASE_URL"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	log.Print(settingsSummary(*perMinuteLimit, *maxPasteMiB, behindProxy, clientIPHeader, baseURL))
 
 	maxCharLimit := *maxPasteMiB * bytesPerMiB
 
@@ -59,6 +63,7 @@ func main() {
 		Subtitle:   *subtitle,
 		FooterHTML: *footer,
 		ShowDocs:   *showDocs,
+		BaseURL:    baseURL,
 	}, *perMinuteLimit, maxCharLimit, sqlite.Options{
 		// The Docker image runs Litestream when DB_REPLICA_URL is set, and
 		// Litestream checkpoints the database itself.
