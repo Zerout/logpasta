@@ -48,6 +48,9 @@ func TestResponsesSetSecurityHeaders(t *testing.T) {
 			if got, want := w.Header().Get("Referrer-Policy"), "no-referrer"; got != want {
 				t.Errorf("Referrer-Policy=%q, want=%q", got, want)
 			}
+			if got, want := w.Header().Get("X-Frame-Options"), "DENY"; got != want {
+				t.Errorf("X-Frame-Options=%q, want=%q", got, want)
+			}
 		})
 	}
 }
