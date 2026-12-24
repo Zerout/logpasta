@@ -383,7 +383,7 @@ LogPasta uses the same database file, flags, and environment variables as LogPas
 - Each flag now has an [environment variable](#environment-variables), such as `LP_TITLE` for `-title`. The flags keep working.
 - The default site title is "LogPasta". Set `LP_TITLE` to choose your own.
 - HTML in the title and subtitle is shown as text. The footer still accepts HTML.
-- The homepage only loads scripts, styles, and images from your own server, and other sites can't embed it in a frame. Parts of a custom footer that use inline `style` attributes or external images or scripts won't display.
+- The homepage only loads scripts, styles, and images from your own server. Other sites can't embed the homepage or pastes in a frame. Parts of a custom footer that use inline `style` attributes or external images or scripts won't display.
 - With `LP_BEHIND_PROXY`, the client IP comes from the last `X-Forwarded-For` entry instead of the first (which clients can forge), or from `LP_CLIENT_IP_HEADER` if you set it. On some hosting platforms the last entry is the platform's own address, so set `LP_CLIENT_IP_HEADER` to the client-IP header the platform provides, or to the one your first proxy sets if you run several in a row, such as Cloudflare in front of nginx. On Google Cloud Run there's no such header, so don't rely on `LP_PER_MINUTE_LIMIT` there.
 - The RFC 7239 `Forwarded` header is no longer used to find client IPs. If your proxy sends only that header, make it send `X-Forwarded-For` or `X-Real-IP` as well.
 - With an upload limit, IPv6 clients in the same /64 network now share one limit, since one user can usually switch between all of its addresses.

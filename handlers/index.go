@@ -35,7 +35,6 @@ type indexView struct {
 func (s defaultServer) serveIndexPage() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Security-Policy", homepageContentSecurityPolicy)
-		w.Header().Set("X-Frame-Options", "DENY")
 		if err := indexTemplate.ExecuteTemplate(w, indexFilename, indexView{
 			Title:    s.siteProps.Title,
 			Subtitle: s.siteProps.Subtitle,

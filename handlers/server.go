@@ -67,6 +67,8 @@ func setSecurityHeaders(next http.Handler) http.Handler {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		// Links to other sites must not tell them this server's address.
 		w.Header().Set("Referrer-Policy", "no-referrer")
+		// Other sites must not show this server's pages as part of their own.
+		w.Header().Set("X-Frame-Options", "DENY")
 		next.ServeHTTP(w, r)
 	})
 }
