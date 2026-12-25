@@ -6,7 +6,7 @@ The release workflow publishes each version's section below as its GitHub releas
 
 ## [Unreleased]
 
-## [0.4.6] - 2026-12-24
+## [0.4.6] - 2026-12-25
 
 This release makes mistakes in the setup easier to notice, and links independent of the reverse proxy. Existing pastes, links and settings keep working.
 
