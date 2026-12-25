@@ -30,7 +30,7 @@ PORT=3001 go run ./cmd/logpasta
 Releases from 0.4.4 onwards include the LogPasta server for Linux on amd64, arm64 and armv7, as a single static binary, and a `SHA256SUMS` file for verifying your download. (Earlier binaries serve their homepage only when started next to the `views/` directory from the source tree.) Since 0.4.5, the archives also contain the license texts of LogPasta and of the code it includes. In the Docker image, you'll find those in `/app/licenses`.
 
 ```bash
-VERSION=0.4.5
+VERSION=0.4.6
 ARCH=amd64 # or arm64, armv7
 
 curl -fLO "https://github.com/Zerout/logpasta/releases/download/${VERSION}/logpasta-v${VERSION}-linux-${ARCH}.tar.gz"
@@ -118,7 +118,7 @@ docker run \
   -p 127.0.0.1:3001:3001/tcp \
   --volume "${PWD}/data:/app/data" \
   --name logpasta \
-  zeroutin/logpasta:0.4.5
+  zeroutin/logpasta:0.4.6
 ```
 
 If you prefer [Docker Compose](https://docs.docker.com/compose/), save the same setup as `compose.yaml` instead, and start it with `docker compose up -d`:
@@ -126,7 +126,7 @@ If you prefer [Docker Compose](https://docs.docker.com/compose/), save the same 
 ```yaml
 services:
   logpasta:
-    image: zeroutin/logpasta:0.4.5
+    image: zeroutin/logpasta:0.4.6
     container_name: logpasta
     user: "10001:10001"
     read_only: true
@@ -202,7 +202,7 @@ If you use `DB_REPLICA_URL`:
    ```
 
 2. Back up the local `/app/data` directory, and keep the old image (`zeroutin/logpasta:0.4.1`) and existing remote backup objects until you have verified the new backup.
-3. Pull `zeroutin/logpasta:0.4.5` and recreate the container with the same `DB_REPLICA_URL`, `LITESTREAM_*` environment variables, and data volume. With S3, make sure `LITESTREAM_REGION` matches your bucket's region.
+3. Pull `zeroutin/logpasta:0.4.6` and recreate the container with the same `DB_REPLICA_URL`, `LITESTREAM_*` environment variables, and data volume. With S3, make sure `LITESTREAM_REGION` matches your bucket's region.
 4. Check the container logs. Startup should show `litestream version=v0.5.21`, and new backup files will appear under `ltx/` alongside the existing `generations/` directory in your bucket. If the local database is missing, LogPasta restores the newest backup. With S3, that is the newest of the v0.3 and v0.5 backups; with other replica types, it is the newest v0.5 backup, or the newest v0.3 backup if there is no v0.5 backup yet.
 5. Test a restore into a temporary directory before relying on the new backup:
 
@@ -217,7 +217,7 @@ If you use `DB_REPLICA_URL`:
      -e "LITESTREAM_SECRET_ACCESS_KEY=${LITESTREAM_SECRET_ACCESS_KEY}" \
      -e "LITESTREAM_REGION=${LITESTREAM_REGION}" \
      -v /tmp/logpasta-restore:/tmp/restore \
-     zeroutin/logpasta:0.4.5 \
+     zeroutin/logpasta:0.4.6 \
      restore -integrity-check quick -o /tmp/restore/store.db /app/data/store.db
    ```
 
@@ -239,7 +239,7 @@ mkdir -p /tmp/logpasta-restore
 docker run --rm \
   --entrypoint /app/litestream-legacy \
   -v /tmp/logpasta-restore:/tmp/restore \
-  zeroutin/logpasta:0.4.5 \
+  zeroutin/logpasta:0.4.6 \
   restore -o /tmp/restore/store-v0.3.db "${DB_REPLICA_URL}"
 ```
 
@@ -259,7 +259,7 @@ docker run \
   -e "LP_PER_MINUTE_LIMIT=5" \
   -p 3001:3001/tcp \
   --name logpasta \
-  zeroutin/logpasta:0.4.5
+  zeroutin/logpasta:0.4.6
 ```
 
 With Docker Compose, set the same variables under `environment`. See [all environment variables](#environment-variables).
@@ -311,7 +311,7 @@ curl -s -o /dev/null -H 'X-Forwarded-For: 203.0.113.9' -H 'X-Real-IP: 203.0.113.
 docker logs logpasta 2>&1 | tail -n 1
 ```
 
-If a request arrives without the visitor's address, LogPasta versions after 0.4.5 also log a warning.
+If a request arrives without the visitor's address, LogPasta 0.4.6 and later also log a warning.
 
 With `docker run`, set the variables with `-e`. For example, behind nginx on the same host, after preparing the data folder for the [setup without root](#from-docker-without-root):
 
@@ -332,7 +332,7 @@ docker run \
   -p 127.0.0.1:3001:3001/tcp \
   --volume "${PWD}/data:/app/data" \
   --name logpasta \
-  zeroutin/logpasta:0.4.5
+  zeroutin/logpasta:0.4.6
 ```
 
 With Docker Compose, set them under `environment` instead:

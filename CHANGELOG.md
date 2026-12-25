@@ -6,6 +6,24 @@ The release workflow publishes each version's section below as its GitHub releas
 
 ## [Unreleased]
 
+## [0.4.6] - 2026-12-25
+
+This release makes mistakes in the setup easier to notice, and links independent of the reverse proxy. Existing pastes, links and settings keep working.
+
+### Added
+
+- `LP_BASE_URL` sets the address that links to new pastes start with, for example `https://paste.example.com`. The links are then right even if the reverse proxy doesn't pass on the host name, and clients can't get links to other hosts. Without this setting, LogPasta takes the host name from the request, as before.
+- LogPasta warns if the reverse proxy doesn't report visitors' addresses. All visitors would then share one upload limit, and the log would show only the proxy.
+- LogPasta warns if `LP_MAX_SIZE` is more than 953, because the database can't store pastes of more than 953 MiB.
+
+### Changed
+
+- Other websites can no longer show pastes in a frame. Before, only the homepage was protected. Links to pastes, downloads and uploads from other websites keep working.
+
+### Known issues
+
+- `govulncheck` reports two advisories without a fix (GO-2022-0635, GO-2022-0646) for the bundled Litestream 0.3.14, in a package that Litestream doesn't use. LogPasta 0.5.0 will no longer include Litestream 0.3.14.
+
 ## [0.4.5] - 2026-12-23
 
 This release fixes several security problems and makes LogPasta easier to run safely. Existing pastes, links and flags keep working.
@@ -123,7 +141,8 @@ No Docker images were published for this version. Use 0.4.3 instead.
 
 The first release of LogPasta, a fork of [LogPaste](https://github.com/mtlynch/logpaste) 0.3.5 by Michael Lynch. See the [release notes](https://github.com/Zerout/logpasta/releases/tag/0.4.0).
 
-[Unreleased]: https://github.com/Zerout/logpasta/compare/0.4.5...HEAD
+[Unreleased]: https://github.com/Zerout/logpasta/compare/0.4.6...HEAD
+[0.4.6]: https://github.com/Zerout/logpasta/compare/0.4.5...0.4.6
 [0.4.5]: https://github.com/Zerout/logpasta/compare/0.4.4...0.4.5
 [0.4.4]: https://github.com/Zerout/logpasta/compare/0.4.3...0.4.4
 [0.4.3]: https://github.com/Zerout/logpasta/compare/0.4.2...0.4.3
