@@ -19,6 +19,13 @@ import (
 
 type db struct {
 	ctx *sql.DB
+	// Entries expire after this time. 0 means never.
+	expireAfter time.Duration
+	// maxTotalSize is the maximum size of all entries in bytes. 0 means no limit.
+	maxTotalSize int64
+	now          func() time.Time
+	closing      chan struct{}
+	cleanupDone  chan struct{}
 }
 
 // maxConnections leaves some connections for reading while others wait for
@@ -32,6 +39,12 @@ type Options struct {
 	// Litestream recommends. Without such a process, the write-ahead log would
 	// grow forever, so leave this off when Litestream isn't running.
 	ExternalCheckpoints bool
+	// ExpireAfter is how long entries are kept, or 0 to keep them forever. If it
+	// is nil, the default depends on the age of the installation.
+	ExpireAfter *time.Duration
+	// MaxTotalSize is the maximum size of all entries in bytes, or 0 for no
+	// limit. If it is nil, the default depends on the age of the installation.
+	MaxTotalSize *int64
 }
 
 func New(path string) store.Store {
@@ -42,9 +55,11 @@ func NewWithOptions(path string, opts Options) store.Store {
 	ensureDirExists(filepath.Dir(path))
 
 	// Apply Litestream recommendations: https://litestream.io/tips/
+	// Logs often contain secrets, so overwrite expired entries with zeros.
 	connectionPragmas := `
 PRAGMA busy_timeout = 5000;
-PRAGMA synchronous = NORMAL;`
+PRAGMA synchronous = NORMAL;
+PRAGMA secure_delete = ON;`
 	if opts.ExternalCheckpoints {
 		connectionPragmas += `
 PRAGMA wal_autocheckpoint = 0;`
@@ -74,12 +89,20 @@ PRAGMA wal_autocheckpoint = 0;`
 
 	applyMigrations(ctx)
 
-	return &db{
-		ctx: ctx,
+	d := &db{
+		ctx:         ctx,
+		now:         time.Now,
+		closing:     make(chan struct{}),
+		cleanupDone: make(chan struct{}),
 	}
+	if err := d.resolveLimits(opts); err != nil {
+		log.Fatalf("failed to read the settings of this installation: %v", err)
+	}
+	go d.deleteExpiredRegularly()
+	return d
 }
 
-func (d db) ReadEntry(id string, offset, length int64) (piece []byte, size int64, err error) {
+func (d *db) ReadEntry(id string, offset, length int64) (piece []byte, size int64, err error) {
 	// For text, substr counts characters. For a blob, it counts bytes, and it
 	// doesn't stop at a zero byte. SQLite counts from 1.
 	if err := d.ctx.QueryRow(`
@@ -89,7 +112,8 @@ func (d db) ReadEntry(id string, offset, length int64) (piece []byte, size int64
 	FROM
 		entries
 	WHERE
-		id = ?`, offset+1, length, id).Scan(&size, &piece); err != nil {
+		id = ? AND
+		(`+creationSeconds+` <= ?) IS NOT TRUE`, offset+1, length, id, d.expiredUntil()).Scan(&size, &piece); err != nil {
 		if err == sql.ErrNoRows {
 			return nil, 0, store.EntryNotFoundError{ID: id}
 		}
@@ -98,17 +122,28 @@ func (d db) ReadEntry(id string, offset, length int64) (piece []byte, size int64
 	return piece, size, nil
 }
 
-func (d db) InsertEntry(id string, contents string) error {
+func (d *db) InsertEntry(id string, contents string) error {
+	if d.maxTotalSize != 0 {
+		size, err := d.totalSize()
+		if err != nil {
+			return err
+		}
+		if size+int64(len(contents)) > d.maxTotalSize {
+			return store.ErrFull
+		}
+	}
 	_, err := d.ctx.Exec(`
 	INSERT INTO entries(
 		id,
 		creation_time,
 		contents)
-	values(?,?,?)`, id, time.Now().Format(time.RFC3339), contents)
+	values(?,?,?)`, id, d.now().Format(time.RFC3339), contents)
 	return err
 }
 
-func (d db) Close() error {
+func (d *db) Close() error {
+	close(d.closing)
+	<-d.cleanupDone
 	return d.ctx.Close()
 }
 

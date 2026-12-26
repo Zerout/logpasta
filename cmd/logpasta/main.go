@@ -21,6 +21,10 @@ import (
 // and Litestream still needs time for its final sync after LogPasta exits.
 const shutdownTimeout = 5 * time.Second
 
+// defaultPerMinuteLimit lets people upload many files at once, but stops scripts
+// that would fill up the disk.
+const defaultPerMinuteLimit = 100
+
 func main() {
 	log.Print("Starting LogPasta server")
 
@@ -32,7 +36,7 @@ func main() {
 	showDocs := flag.Bool("showdocs",
 		true, "whether to display usage information on homepage")
 	perMinuteLimit := flag.Int("perminutelimit",
-		0, "uploads that an IP may make in a burst, before it regains one per minute (0 means no limit)")
+		defaultPerMinuteLimit, "uploads that an IP may make in a burst, before it regains one per minute (0 means no limit)")
 	maxPasteMiB := flag.Int64("maxsize", 2, "max file size as MiB")
 
 	if err := setFlagsFromEnvironment(flag.CommandLine, os.Getenv); err != nil {
@@ -54,6 +58,17 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	expireAfter, err := parseExpireAfter(os.Getenv("LP_EXPIRE_AFTER"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	maxTotalSize, err := parseMaxTotalSize(os.Getenv("LP_MAX_TOTAL_SIZE"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	if maxTotalSize != nil && *maxTotalSize != 0 && *maxTotalSize <= *maxPasteMiB*bytesPerMiB {
+		log.Print("WARNING: LP_MAX_TOTAL_SIZE is so low that a single paste of the maximum size doesn't fit. Set it higher than LP_MAX_SIZE")
+	}
 	log.Print(settingsSummary(*perMinuteLimit, *maxPasteMiB, behindProxy, clientIPHeader, baseURL))
 
 	maxCharLimit := *maxPasteMiB * bytesPerMiB
@@ -68,6 +83,8 @@ func main() {
 		// The Docker image runs Litestream when DB_REPLICA_URL is set, and
 		// Litestream checkpoints the database itself.
 		ExternalCheckpoints: os.Getenv("DB_REPLICA_URL") != "",
+		ExpireAfter:         expireAfter,
+		MaxTotalSize:        maxTotalSize,
 	})
 	http.Handle("/", newHandler(os.Stdout, server.Router(), behindProxy, clientIPHeader))
 

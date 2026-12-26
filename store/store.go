@@ -1,6 +1,9 @@
 package store
 
-import "fmt"
+import (
+	"errors"
+	"fmt"
+)
 
 type Store interface {
 	// ReadEntry reads up to length bytes of an entry's contents, starting at
@@ -9,6 +12,9 @@ type Store interface {
 	InsertEntry(id string, contents string) error
 	Close() error
 }
+
+// ErrFull means that the store has reached its maximum size.
+var ErrFull = errors.New("the storage is full")
 
 // EntryNotFoundError occurs when no entry exists with the given ID.
 type EntryNotFoundError struct {

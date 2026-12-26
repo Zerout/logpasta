@@ -171,7 +171,11 @@ func (s defaultServer) savePaste(w http.ResponseWriter, paste *upload) (id strin
 	}
 
 	id = generateEntryId()
-	if err := s.store.InsertEntry(id, contents); err != nil {
+	if err := s.store.InsertEntry(id, contents); errors.Is(err, store.ErrFull) {
+		log.Print("refused a paste, because all pastes together have reached the limit. Set LP_MAX_TOTAL_SIZE higher, or let pastes expire sooner with LP_EXPIRE_AFTER")
+		http.Error(w, "storage is full, try again later", http.StatusInsufficientStorage)
+		return "", false
+	} else if err != nil {
 		log.Printf("failed to save entry: %v", err)
 		http.Error(w, "can't save entry", http.StatusInternalServerError)
 		return "", false
