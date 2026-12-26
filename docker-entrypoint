@@ -6,6 +6,88 @@ set -e
 # Exit on unset variable.
 set -u
 
+# LogPasta's own user. The image has no name for it, and it's unlikely that an
+# account on the host has the same number.
+readonly LP_USER_ID=10001
+readonly DATA_FOLDER='/app/data'
+
+run_as_lp_user() {
+  # Without a home folder of its own, the user must not look into root's.
+  HOME=/ setpriv --reuid "${LP_USER_ID}" --regid "${LP_USER_ID}" \
+    --clear-groups --no-new-privs "$@"
+}
+
+# Print why LogPasta couldn't do its work without root, or nothing if it could.
+# This is only about files that LogPasta must not change by itself.
+reason_to_stay_root() {
+  if ! run_as_lp_user true 2>/dev/null; then
+    echo "the container isn't allowed to change the user. Start it with --user ${LP_USER_ID}:${LP_USER_ID} instead"
+    return
+  fi
+
+  local first_free_port
+  first_free_port="$(cat /proc/sys/net/ipv4/ip_unprivileged_port_start 2>/dev/null || echo 1024)"
+  if [[ "${PORT:-3001}" =~ ^[0-9]+$ ]] && (( 10#${PORT:-3001} < first_free_port )); then
+    echo "only root can use port ${PORT}. Set PORT to ${first_free_port} or higher"
+    return
+  fi
+
+  if [[ -z "${DB_REPLICA_URL:-}" ]]; then
+    return
+  fi
+
+  # A replica on the local disk. The folder may also contain other backups.
+  local replica="${DB_REPLICA_URL#file://}"
+  if [[ "${replica}" != *://* ]]; then
+    if ! run_as_lp_user test -w "${replica}" -a -x "${replica}" ||
+      [[ -n "$(find "${replica}" ! -user "${LP_USER_ID}" -print -quit 2>/dev/null)" ]]; then
+      echo "user ${LP_USER_ID} needs to own the backup folder ${replica}. Run \"chown -R ${LP_USER_ID}:${LP_USER_ID}\" on that folder on the host"
+      return
+    fi
+  fi
+
+  # Files that Litestream may need, if someone mounted them into the container.
+  local file
+  while IFS= read -r file; do
+    if [[ -n "${file}" && -e "${file}" ]] && ! run_as_lp_user test -r "${file}"; then
+      echo "user ${LP_USER_ID} can't read ${file}, which Litestream may need"
+      return
+    fi
+  done < <(
+    printf '%s\n' /etc/litestream.yml "${GOOGLE_APPLICATION_CREDENTIALS:-}" \
+      "${AWS_SHARED_CREDENTIALS_FILE:-}" /root/.aws /root/.config/gcloud
+    sed -n -E "s/^ *key-path: *[\"']?([^\"' ]+).*/\1/p" /etc/litestream.yml 2>/dev/null
+  )
+}
+
+# Give LogPasta's files to its user. Symbolic links aren't followed, because
+# LogPasta itself could have created them.
+own_data_folder() {
+  mkdir -p "${DATA_FOLDER}" &&
+    find "${DATA_FOLDER}" -maxdepth 0 ! -user "${LP_USER_ID}" \
+      -exec chown -h "${LP_USER_ID}:${LP_USER_ID}" {} + &&
+    find "${DATA_FOLDER}" -mindepth 1 -maxdepth 1 \
+      \( -name 'store.db*' -o -name '.store.db*' -o -name 'logpasta-upload-*.tmp' \) \
+      -exec chown -R -h "${LP_USER_ID}:${LP_USER_ID}" {} + &&
+    run_as_lp_user test -w "${DATA_FOLDER}" -a -x "${DATA_FOLDER}"
+}
+
+# The container starts as root only to prepare the data folder. Then this script
+# starts again as LogPasta's user. If that can't work, LogPasta keeps running as
+# root, as in earlier versions, because an update must not stop it.
+if [[ "$(id -u)" == '0' ]]; then
+  REASON="$(reason_to_stay_root)"
+  if [[ -z "${REASON}" ]] && ! own_data_folder; then
+    REASON="user ${LP_USER_ID} can't get access to ${DATA_FOLDER}. Run \"chown -R ${LP_USER_ID}:${LP_USER_ID}\" on that folder on the host"
+  fi
+  if [[ -z "${REASON}" ]]; then
+    export HOME=/
+    exec setpriv --reuid "${LP_USER_ID}" --regid "${LP_USER_ID}" \
+      --clear-groups --no-new-privs "$0" "$@"
+  fi
+  echo "WARNING: LogPasta keeps running as root: ${REASON}." >&2
+fi
+
 is_litestream_enabled() {
   set +ux
 

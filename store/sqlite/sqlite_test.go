@@ -115,6 +115,39 @@ func TestEveryConnectionGetsTheSameSettings(t *testing.T) {
 	}
 }
 
+func TestOnlyTheServersUserCanReadNewDatabases(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "store.db")
+	s := New(path)
+	insertEntries(t, s, 1)
+	for _, file := range []string{path, path + "-wal", path + "-shm"} {
+		info, err := os.Stat(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, want := info.Mode().Perm(), fs.FileMode(0o600); got != want {
+			t.Errorf("%s has the permissions %o, want %o", filepath.Base(file), got, want)
+		}
+	}
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	// Other programs may rely on the permissions of an existing database.
+	if err := os.Chmod(path, 0o640); err != nil {
+		t.Fatal(err)
+	}
+	if err := New(path).Close(); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := info.Mode().Perm(), fs.FileMode(0o640); got != want {
+		t.Errorf("an existing database now has the permissions %o, want %o", got, want)
+	}
+}
+
 func TestReadOnlyDatabaseIsNoticed(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "store.db")
 	s := New(path).(*db)

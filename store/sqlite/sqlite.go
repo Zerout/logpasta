@@ -10,6 +10,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/mattn/go-sqlite3"
@@ -40,6 +41,7 @@ func New(path string) store.Store {
 
 func NewWithOptions(path string, opts Options) store.Store {
 	ensureDirExists(filepath.Dir(path))
+	createPrivateFile(path)
 
 	// Apply Litestream recommendations: https://litestream.io/tips/
 	connectionPragmas := `
@@ -118,6 +120,23 @@ func ensureDirExists(dir string) {
 		if err := os.Mkdir(dir, 0o700); err != nil {
 			log.Fatalf("failed to create the data folder: %s", explainAccessError(err, "the folder that it belongs in"))
 		}
+	}
+}
+
+// createPrivateFile creates an empty file for a new database, which only the
+// server's user can access. SQLite would let everyone read it, and it uses the
+// same permissions for the files that belong to the database.
+func createPrivateFile(path string) {
+	if strings.HasPrefix(path, "file:") {
+		return
+	}
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err != nil {
+		// The database exists already, or opening it will report the problem.
+		return
+	}
+	if err := f.Close(); err != nil {
+		log.Printf("failed to close the new database file: %v", err)
 	}
 }
 
