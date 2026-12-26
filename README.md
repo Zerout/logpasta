@@ -144,6 +144,8 @@ services:
     volumes: ["./data:/app/data"]
 ```
 
+From LogPasta 0.4.7 on, a Docker volume works, too, and you don't have to prepare anything for it. Use `logpasta-data:/app/data` instead of the folder. With Compose, also add `volumes: { logpasta-data: {} }` at the end of the file, without indentation. Without any volume, removing the container deletes all pastes.
+
 Either way, LogPasta accepts connections only from the server itself. To make it available to others, put a reverse proxy in front of it, and tell LogPasta about the proxy, as explained in [Behind a reverse proxy](#behind-a-reverse-proxy).
 
 To switch from a container that runs as root:
