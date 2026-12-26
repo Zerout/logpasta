@@ -91,7 +91,7 @@ This is the quickest way to try LogPasta. For a permanent installation, use the 
 
 ### From Docker, without root
 
-With this setup, LogPasta runs as an ordinary user instead of root, can write only to its data folder, and can use at most 512 MB of memory. Docker keeps at most 100 MB of its log.
+LogPasta always runs as an ordinary user, but the container normally starts as root to prepare the data folder. With this setup, nothing in the container ever runs as root. LogPasta can write only to its data folder, and can use at most 512 MB of memory. Docker keeps at most 100 MB of its log.
 
 First, create the data folder and give it to a user ID that no account on your server uses, here 10001. Nobody else can read the folder then, which matters because logs often contain secrets:
 
@@ -277,7 +277,7 @@ Anyone who knows a paste's URL can read it, and logs often contain secrets, so t
 - **Limit the log.** Normally, Docker never deletes a container's log, so it can grow until the disk is full. With `--log-driver local`, as in the [setup without root](#from-docker-without-root), Docker keeps only the newest 100 MB.
 - **Stop it gracefully.** Use `docker stop` (not `docker kill` or `docker rm -f`), so that with Litestream the newest pastes are synced to your bucket before the container exits.
 - **Stay up to date.** For a new version, change the version number in your `docker run` command, and stop, remove and start the container. With Docker Compose, change it in `compose.yaml` and run `docker compose up -d`. If you build the image yourself, rebuild regularly with `docker build --pull` to pick up security fixes in the base image.
-- **Don't run it as root.** The Docker image starts LogPasta as root inside the container unless you choose another user. The [setup without root](#from-docker-without-root) explains how.
+- **Don't run it as root.** The container gives the data folder to user 10001 when it starts, and then runs LogPasta as that user. If that isn't possible, for example because a network drive doesn't allow it, LogPasta keeps running as root, and the log says why. The [setup without root](#from-docker-without-root) is stricter: it never uses root at all.
 
 ### Behind a reverse proxy
 

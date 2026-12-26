@@ -97,7 +97,7 @@ FROM alpine:3.25
 # Alpine base image was published.
 # hadolint ignore=DL3017,DL3018
 RUN apk upgrade --no-cache && \
-    apk add --no-cache bash
+    apk add --no-cache bash setpriv
 
 COPY --from=backend_builder /app/bin/logpasta /app/logpasta
 COPY --from=litestream_builder /go/bin/litestream /app/litestream
