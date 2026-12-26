@@ -114,7 +114,6 @@ docker run \
   --memory 512m \
   --log-driver local \
   -e "PORT=3001" \
-  -e "LP_PER_MINUTE_LIMIT=10" \
   -p 127.0.0.1:3001:3001/tcp \
   --volume "${PWD}/data:/app/data" \
   --name logpasta \
@@ -137,7 +136,6 @@ services:
     restart: unless-stopped
     environment:
       PORT: "3001"
-      LP_PER_MINUTE_LIMIT: "10"
       # Is there a reverse proxy in front? Then add the variables from the
       # section "Behind a reverse proxy".
     ports: ["127.0.0.1:3001:3001"]
@@ -273,7 +271,7 @@ Anyone who knows a paste's URL can read it, and logs often contain secrets, so t
 - **Tell LogPasta about the proxy.** Otherwise, the log and the upload limit can't tell visitors apart. [Behind a reverse proxy](#behind-a-reverse-proxy) explains what to set for which proxy.
 - **Protect your proxy's logs too.** Anyone who knows a paste's link can read it. LogPasta shortens these links in its own log, but reverse proxies such as nginx log them in full.
 - **Keep your data.** Mount a volume on `/app/data` or set up Litestream (`DB_REPLICA_URL`). Otherwise, removing or recreating the container, for example to upgrade it, deletes every paste.
-- **Limit uploads.** Uploads are unlimited by default and kept forever. Use `LP_PER_MINUTE_LIMIT`, or rate-limit in your proxy as in the example below.
+- **Choose your limits.** On new installations, pastes expire after 48 hours, and all of them together can have up to 2 GiB. When that is reached, LogPasta refuses new pastes until old ones expire. Installations that already had pastes before 0.5.0 keep everything, without a limit, until you set `LP_EXPIRE_AFTER` and `LP_MAX_TOTAL_SIZE`. Every address can upload 100 pastes at once, and then one more per minute (`LP_PER_MINUTE_LIMIT`).
 - **Limit the log.** Normally, Docker never deletes a container's log, so it can grow until the disk is full. With `--log-driver local`, as in the [setup without root](#from-docker-without-root), Docker keeps only the newest 100 MB.
 - **Stop it gracefully.** Use `docker stop` (not `docker kill` or `docker rm -f`), so that with Litestream the newest pastes are synced to your bucket before the container exits.
 - **Stay up to date.** For a new version, change the version number in your `docker run` command, and stop, remove and start the container. With Docker Compose, change it in `compose.yaml` and run `docker compose up -d`. If you build the image yourself, rebuild regularly with `docker build --pull` to pick up security fixes in the base image.
@@ -328,7 +326,6 @@ docker run \
   -e "PORT=3001" \
   -e "LP_BEHIND_PROXY=y" \
   -e "LP_CLIENT_IP_HEADER=X-Real-IP" \
-  -e "LP_PER_MINUTE_LIMIT=10" \
   -p 127.0.0.1:3001:3001/tcp \
   --volume "${PWD}/data:/app/data" \
   --name logpasta \
@@ -342,14 +339,13 @@ environment:
   PORT: "3001"
   LP_BEHIND_PROXY: "y"
   LP_CLIENT_IP_HEADER: X-Real-IP
-  LP_PER_MINUTE_LIMIT: "10"
 ```
 
 This is the matching configuration for nginx:
 
 ```nginx
-# In the http {} block: let each client IP upload 10 pastes per minute, and use
-# 20 connections at the same time.
+# In the http {} block: let each client IP upload 100 pastes at once, and then
+# 10 per minute, and use 20 connections at the same time.
 map $request_method $logpasta_upload_client {
     default "";
     POST    $binary_remote_addr;
@@ -372,7 +368,7 @@ server {
 
         # LogPasta accepts pastes up to 2 MiB by default (LP_MAX_SIZE).
         client_max_body_size 3m;
-        limit_req zone=logpasta_uploads burst=10 nodelay;
+        limit_req zone=logpasta_uploads burst=100 nodelay;
         limit_req_status 429;
         limit_conn logpasta_connections 20;
         limit_conn_status 429;
@@ -414,8 +410,10 @@ docker logs logpasta 2>&1 | grep -E 'Settings|WARNING'
 | `LP_SUBTITLE`                  | Subtitle of the homepage                                                                                                                                                                                     | `A minimalist, open-source debug log upload service`   |
 | `LP_FOOTER`                    | Footer of the homepage, which may contain HTML                                                                                                                                                               | None                                                   |
 | `LP_SHOW_DOCS`                 | Whether the homepage explains how to upload from the command line and with JavaScript                                                                                                                        | `true`                                                 |
-| `LP_PER_MINUTE_LIMIT`          | Uploads that an IP may make in a burst. It then regains one per minute. IPv6 clients are grouped by /64. `0` means no limit                                                                                  | `0`                                                    |
+| `LP_PER_MINUTE_LIMIT`          | Uploads that an IP may make in a burst. It then regains one per minute. IPv6 clients are grouped by /64. `0` means no limit                                                                                  | `100`                                                  |
 | `LP_MAX_SIZE`                  | Maximum size of a paste in MiB, at most 953. While LogPasta saves a paste, it needs about twice that much memory                                                                                             | `2`                                                    |
+| `LP_EXPIRE_AFTER`              | Time after which pastes are deleted for good, such as `48h` or `30d`. `0` keeps them forever. This also applies to pastes that already exist                                                                 | `48h`, or `0` with pastes from before 0.5.0            |
+| `LP_MAX_TOTAL_SIZE`            | Maximum size of all pastes together in MiB. LogPasta then refuses new ones. `0` means no limit                                                                                                               | `2048`, or `0` with pastes from before 0.5.0           |
 | `LP_BEHIND_PROXY`              | Whether visitors can reach LogPasta only through a reverse proxy. LogPasta then uses the address that the proxy reports, and returns `https://` links. See [Behind a reverse proxy](#behind-a-reverse-proxy) | `false`                                                |
 | `LP_CLIENT_IP_HEADER`          | Header in which the reverse proxy reports the visitor's address. See [Behind a reverse proxy](#behind-a-reverse-proxy)                                                                                       | Last address in `X-Forwarded-For`, or else `X-Real-IP` |
 | `LP_BASE_URL`                  | Address that links to new pastes start with, such as `https://paste.example.com`. See [Behind a reverse proxy](#behind-a-reverse-proxy)                                                                      | Host name in the request                               |

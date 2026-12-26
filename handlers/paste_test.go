@@ -132,6 +132,27 @@ func TestPasteGetErrors(t *testing.T) {
 	}
 }
 
+type fullStore struct{ store.Store }
+
+func (fullStore) InsertEntry(string, string) error { return store.ErrFull }
+
+func TestUploadsToFullStoreAreRefused(t *testing.T) {
+	s := newTestServer(t, MaxPasteCharacters)
+	s.store = fullStore{s.store}
+	s.router = http.NewServeMux()
+	s.routes()
+	w := httptest.NewRecorder()
+
+	s.router.ServeHTTP(w, httptest.NewRequest(http.MethodPut, "/", strings.NewReader("dummy entry")))
+
+	if got, want := w.Code, http.StatusInsufficientStorage; got != want {
+		t.Errorf("status=%d, want=%d", got, want)
+	}
+	if got, want := strings.TrimSpace(w.Body.String()), "storage is full, try again later"; got != want {
+		t.Errorf("message=%q, want=%q", got, want)
+	}
+}
+
 func TestPastePut(t *testing.T) {
 	for _, tt := range []struct {
 		description    string
