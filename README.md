@@ -6,7 +6,7 @@
 
 A minimalist web service for uploading and sharing log files.
 
-LogPasta is a fork of [LogPaste](https://github.com/mtlynch/logpaste) by Michael Lynch.
+LogPasta is a fork of [LogPaste](https://github.com/mtlynch/logpaste) by Michael Lynch. It is not affiliated with [logpasta.com](https://www.logpasta.com) or the [logpasta command-line tool](https://github.com/ripexz/logpasta) by ripexz.
 
 ## Features
 
@@ -30,7 +30,7 @@ PORT=3001 go run ./cmd/logpasta
 Releases from 0.4.4 onwards include the LogPasta server for Linux on amd64, arm64 and armv7, as a single static binary, and a `SHA256SUMS` file for verifying your download. (Earlier binaries serve their homepage only when started next to the `views/` directory from the source tree.) Since 0.4.5, the archives also contain the license texts of LogPasta and of the code it includes. In the Docker image, you'll find those in `/app/licenses`.
 
 ```bash
-VERSION=0.4.6
+VERSION=0.5.0
 ARCH=amd64 # or arm64, armv7
 
 curl -fLO "https://github.com/Zerout/logpasta/releases/download/${VERSION}/logpasta-v${VERSION}-linux-${ARCH}.tar.gz"
@@ -118,7 +118,7 @@ docker run \
   -p 127.0.0.1:3001:3001/tcp \
   --volume "${PWD}/data:/app/data" \
   --name logpasta \
-  zeroutin/logpasta:0.4.6
+  zeroutin/logpasta:0.5.0
 ```
 
 If you prefer [Docker Compose](https://docs.docker.com/compose/), save the same setup as `compose.yaml` instead, and start it with `docker compose up -d`:
@@ -126,7 +126,7 @@ If you prefer [Docker Compose](https://docs.docker.com/compose/), save the same 
 ```yaml
 services:
   logpasta:
-    image: zeroutin/logpasta:0.4.6
+    image: zeroutin/logpasta:0.5.0
     container_name: logpasta
     user: "10001:10001"
     read_only: true
@@ -217,7 +217,7 @@ If you use `DB_REPLICA_URL`:
      -e "LITESTREAM_SECRET_ACCESS_KEY=${LITESTREAM_SECRET_ACCESS_KEY}" \
      -e "LITESTREAM_REGION=${LITESTREAM_REGION}" \
      -v /tmp/logpasta-restore:/tmp/restore \
-     zeroutin/logpasta:0.4.6 \
+     zeroutin/logpasta:0.5.0 \
      restore -integrity-check quick -o /tmp/restore/store.db /app/data/store.db
    ```
 
@@ -259,7 +259,7 @@ docker run \
   -e "LP_PER_MINUTE_LIMIT=5" \
   -p 3001:3001/tcp \
   --name logpasta \
-  zeroutin/logpasta:0.4.6
+  zeroutin/logpasta:0.5.0
 ```
 
 With Docker Compose, set the same variables under `environment`. See [all environment variables](#environment-variables).
@@ -332,7 +332,7 @@ docker run \
   -p 127.0.0.1:3001:3001/tcp \
   --volume "${PWD}/data:/app/data" \
   --name logpasta \
-  zeroutin/logpasta:0.4.6
+  zeroutin/logpasta:0.5.0
 ```
 
 With Docker Compose, set them under `environment` instead:

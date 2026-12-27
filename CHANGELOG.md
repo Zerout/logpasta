@@ -6,6 +6,35 @@ The release workflow publishes each version's section below as its GitHub releas
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-27
+
+LogPasta now protects new servers by default: pastes expire, storage and uploads are limited, and nothing runs as root. Updating keeps all existing pastes and links.
+
+### Before you update
+
+- **Uploads:** each address can now upload 100 pastes at once, and then one more per minute. To turn this off, set `LP_PER_MINUTE_LIMIT=0`. Behind a reverse proxy, check first that the log shows your visitors' addresses, or all of them share this limit.
+- **Permissions:** the files in the data folder will belong to user 10001. Scripts that read them as another user may need new permissions.
+- **Backups on Google Cloud Storage, Azure Blob Storage or SFTP:** if you come from LogPaste, or from LogPasta 0.4.1 or earlier, run LogPasta 0.4.6 once before this version, so that it converts your backup.
+
+### Added
+
+- Pastes can expire. New installations keep them for 48 hours. `LP_EXPIRE_AFTER` changes that, for example to `30d`, or to `0` to keep them forever. Expired pastes are overwritten in the database.
+- All pastes together can have a maximum size. On new installations, that's 2 GiB. `LP_MAX_TOTAL_SIZE` changes it. When it is reached, LogPasta refuses new pastes until old ones expire.
+- **Servers that already have pastes keep all of them**, without these two limits, until you set the variables. Then the limits also apply to old pastes.
+- The container starts with `docker run --user` even without a volume, or with a new Docker volume.
+
+### Changed
+
+- LogPasta no longer runs as root by default. The container starts as root only to give the data folder to user 10001. If the switch isn't possible, LogPasta keeps running as root, and the log says why.
+- The upload limit is on by default, with 100 uploads per address.
+- Only LogPasta's own user can read new databases.
+- The nginx example in the README allows 100 uploads at once.
+- For a new installation with a backup on Google Cloud Storage, Azure Blob Storage or SFTP, set `DB_START_EMPTY=y` for the first start. Without it, the container stops if it finds no database and no backup, because it can't recognise backups by LogPasta 0.4.1 and earlier there.
+
+### Removed
+
+- Litestream 0.3.14, which only restored old backups. The Docker image is about a third smaller, and scanners no longer report CVE-2020-8911 and CVE-2020-8912, which never affected LogPasta.
+
 ## [0.4.6] - 2026-12-25
 
 This release makes mistakes in the setup easier to notice, and links independent of the reverse proxy. Existing pastes, links and settings keep working.
@@ -141,7 +170,8 @@ No Docker images were published for this version. Use 0.4.3 instead.
 
 The first release of LogPasta, a fork of [LogPaste](https://github.com/mtlynch/logpaste) 0.3.5 by Michael Lynch. See the [release notes](https://github.com/Zerout/logpasta/releases/tag/0.4.0).
 
-[Unreleased]: https://github.com/Zerout/logpasta/compare/0.4.6...HEAD
+[Unreleased]: https://github.com/Zerout/logpasta/compare/0.5.0...HEAD
+[0.5.0]: https://github.com/Zerout/logpasta/compare/0.4.6...0.5.0
 [0.4.6]: https://github.com/Zerout/logpasta/compare/0.4.5...0.4.6
 [0.4.5]: https://github.com/Zerout/logpasta/compare/0.4.4...0.4.5
 [0.4.4]: https://github.com/Zerout/logpasta/compare/0.4.3...0.4.4
