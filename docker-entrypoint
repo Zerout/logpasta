@@ -57,33 +57,34 @@ replica_url_scheme() {
   fi
 }
 
-# TEMPORARY: remove this function and its caller, keeping a check that stops
-# startup instead, before LogPasta 0.5.0 (see litestream-legacy/README.md).
-#
-# Litestream 0.5 restores 0.3.x backups itself, but only from S3 and local
-# files. For other replica types, restore a 0.3.x backup with the bundled
-# Litestream 0.3.x. Without this, LogPasta would start with an empty database
-# when the replica only holds 0.3.x backups. Fails if the restore fails, so
-# that LogPasta never starts empty because of a temporary error.
-restore_legacy_backup() {
-  local scheme
-  scheme="$(replica_url_scheme "${DB_REPLICA_URL}")"
-  case "${scheme}" in
-    s3|file)
+# Litestream 0.3.x, from LogPasta 0.4.1 and earlier, wrote backups in another
+# format. Litestream 0.5 finds them only on S3 and in local folders. On the other
+# kinds of storage that 0.3.x supported, it can't tell an old backup from an
+# empty folder. Starting with an empty database would then look like losing all
+# pastes, so let the operator decide.
+stop_if_old_backup_is_possible() {
+  case "$(replica_url_scheme "${DB_REPLICA_URL}")" in
+    gs|abs|sftp)
+      ;;
+    *)
+      return
+      ;;
+  esac
+  case "${DB_START_EMPTY:-}" in
+    [Yy]|[Yy][Ee][Ss]|[Tt][Rr][Uu][Ee]|[Oo][Nn]|1)
       return
       ;;
   esac
 
-  echo "No Litestream 0.5 backup found, checking for a Litestream 0.3.x backup"
-  # Litestream 0.3.x calls Google Cloud Storage "gcs" instead of "gs".
-  local legacy_url="${DB_REPLICA_URL}"
-  if [[ "${scheme}" == 'gs' ]]; then
-    legacy_url="gcs://${DB_REPLICA_URL#gs://}"
-  fi
-  /app/litestream-legacy restore -if-replica-exists -o "${DB_PATH}" "${legacy_url}"
-  if [[ -f "${DB_PATH}" ]]; then
-    echo "Restored a Litestream 0.3.x backup. New backups use the Litestream 0.5 format."
-  fi
+  cat >&2 <<'MESSAGE'
+ERROR: There is no local database, and no backup that this version can read.
+- Is this a new installation? Then set DB_START_EMPTY=y for the first start.
+- Did you use LogPaste, or LogPasta 0.4.1 or earlier? Then there may be an old
+  backup. Start LogPasta 0.4.6 once with the same settings, wait a minute, stop
+  it with "docker stop", and then start this version again.
+The README has more details in the section "Upgrading Litestream replication".
+MESSAGE
+  exit 1
 }
 
 # Echo commands to stdout.
@@ -123,7 +124,7 @@ if [[ "${IS_LITESTREAM_ENABLED}" == 'true' ]]; then
     if [[ ! -f "${DB_PATH}" ]]; then
       # Don't echo the replica URL, as it may contain secrets.
       { set +x; } 2>/dev/null
-      restore_legacy_backup
+      stop_if_old_backup_is_possible
       set -x
     fi
   fi
