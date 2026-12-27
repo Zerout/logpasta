@@ -111,6 +111,11 @@ COPY --from=litestream_legacy_builder /licenses /app/licenses/litestream-legacy
 COPY ./docker-entrypoint /app/docker-entrypoint
 COPY ./litestream.yml /etc/litestream.yml
 
+# Containers without a volume use this folder, and new Docker volumes copy its
+# permissions. As with /tmp, every user may create files in it, so LogPasta also
+# starts with "docker run --user".
+RUN mkdir -m 1777 /app/data
+
 WORKDIR /app
 
 # Frequency that database snapshots are replicated.
