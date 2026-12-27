@@ -207,7 +207,7 @@ If you use `DB_REPLICA_URL`:
    ```
 
 2. Back up the local `/app/data` directory, and keep the old image (`zeroutin/logpasta:0.4.1`) and existing remote backup objects until you have verified the new backup.
-3. Pull `zeroutin/logpasta:0.4.6` and recreate the container with the same `DB_REPLICA_URL`, `LITESTREAM_*` environment variables, and data volume. With S3, make sure `LITESTREAM_REGION` matches your bucket's region.
+3. Pull `zeroutin/logpasta:0.5.0` and recreate the container with the same `DB_REPLICA_URL`, `LITESTREAM_*` environment variables, and data volume. With S3, make sure `LITESTREAM_REGION` matches your bucket's region.
 4. Check the container logs. Startup should show `litestream version=v0.5.21`, and new backup files will appear under `ltx/` alongside the existing `generations/` directory in your bucket. If the local database is missing, LogPasta restores the newest backup.
 5. Test a restore into a temporary directory before relying on the new backup:
 
